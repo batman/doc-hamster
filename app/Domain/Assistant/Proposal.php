@@ -111,10 +111,12 @@ final class Proposal extends Model
     public static function file(string $kind, array $payload, ?string $reason, ?string $assistant, ?bool $sure = null, ?string $orgId = null): array
     {
         ksort($payload);
-        $fingerprint = hash('sha256', $kind.'|'.json_encode($payload));
+        $fingerprint = self::fingerprint($kind, $payload);
         // A job (A49, A50) names its organisation; a request has the active one.
         $query = static fn () => $orgId === null ? self::query() : self::query()->withoutGlobalScope(OrgScope::class)->where('org_id', $orgId);
-        $open = $query()->where('fingerprint', $fingerprint)->where('status', self::OPEN)->first();
+        // Point 49, A136: a duplicate pair is one proposal whichever way round it is named.
+        $prints = $kind === self::DUPLICATE ? self::pairPrints($payload['keep_id'] ?? '', $payload['remove_id'] ?? '') : [$fingerprint];
+        $open = $query()->whereIn('fingerprint', $prints)->where('status', self::OPEN)->first();
         if ($open !== null) {
             return [$open, false];
         }
@@ -124,6 +126,24 @@ final class Proposal extends Model
             'kind' => $kind, 'payload' => $payload, 'fingerprint' => $fingerprint, 'status' => self::OPEN,
             'reason' => $reason === null ? null : mb_substr(trim($reason), 0, 2000), 'assistant' => $assistant, 'sure' => $sure,
         ]), true];
+    }
+
+    /** @param  array<string, string>  $payload */
+    private static function fingerprint(string $kind, array $payload): string
+    {
+        ksort($payload);
+
+        return hash('sha256', $kind.'|'.json_encode($payload));
+    }
+
+    /**
+     * Both fingerprints of a duplicate pair (A keeps/B goes and the other way round).
+     *
+     * @return list<string>
+     */
+    public static function pairPrints(string $a, string $b): array
+    {
+        return [self::fingerprint(self::DUPLICATE, ['keep_id' => $a, 'remove_id' => $b]), self::fingerprint(self::DUPLICATE, ['keep_id' => $b, 'remove_id' => $a])];
     }
 
     /**

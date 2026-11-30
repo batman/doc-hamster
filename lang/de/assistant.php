@@ -64,7 +64,7 @@ return [
     'disconnect_title' => '„:name“ trennen?',
     'disconnect_text' => 'Der Assistent kommt ab sofort nicht mehr hinein. Neu verbinden geht jederzeit wieder in Claude.',
     'disconnected' => '„:name“ getrennt.',
-    'log' => ['on' => 'Zugang für Assistenten geöffnet', 'off' => 'Zugang für Assistenten geschlossen, alle Assistenten getrennt'],
+    'log' => ['on' => 'Zugang für Assistenten geöffnet', 'off' => 'Zugang für Assistenten geschlossen, alle Assistenten getrennt', 'withdrawn' => ':connection hat einen Vorschlag zurückgezogen (:kind, von :from)'],
     'consent' => [
         'title' => 'Assistent verbinden',
         'heading' => '„:name“ möchte auf docHamster zugreifen',

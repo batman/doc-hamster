@@ -56,6 +56,8 @@ final class DocumentIntake
                 'title' => Str::limit($title, 250, ''),
                 'in_print_tray' => $inPrintTray,
                 'source' => $source,
+                // Point 55: the file's own name as it came (upload, printer job, mail attachment, assistant).
+                'original_name' => Str::limit($upload->getClientOriginalName(), 250, '') ?: null,
             ]);
             $path = $upload->storeAs($orgId.'/'.now()->format('Y/m'), Str::lower((string) Str::ulid()).'.'.$extension, 'local');
 

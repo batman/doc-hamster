@@ -83,6 +83,8 @@ return [
     'found' => [
         'same_file' => 'docHamster: the same file was uploaded twice.',
         'same_invoice' => 'docHamster: same invoice number and amount – probably the same paper scanned twice. The better picture stays; links and values go with it.',
+        'same_text' => 'docHamster: nearly the same text – probably a copy or a second scan of the same paper. Please look which one should stay (signature, stamp, sharpness).',
+        'text_twins' => '{1} Nearly the same text: 1 pair of documents proposed as a possible duplicate.|[2,*] Nearly the same text: :count pairs of documents proposed as possible duplicates.',
     ],
     'not_allowed' => 'Your role may not take this over.',
 ];

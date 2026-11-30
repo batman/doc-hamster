@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Domain\Assistant\DuplicateFinder;
 use App\Domain\Assistant\Proposal;
 use App\Domain\Banking\BankAccount;
 use App\Domain\Banking\Transaction;
@@ -281,4 +282,33 @@ it('uploads into the Posteingang only with the right, never twice, and asks befo
     $this->actingAs($this->owner->user)->get('/proposals')->assertOk()->assertSee('Aus dem Papierkorb zurückholen?');
     $this->post("/proposals/{$proposal->id}/accept")->assertRedirect('/proposals');
     expect($document->fresh()->trashed())->toBeFalse()->and($document->fresh()->folder_id)->toBeNull();
+});
+
+it('files a duplicate pair once whichever side is checked, lets Claude withdraw it and shows fingerprint, source and upload day (points 49-55)', function (): void {
+    $older = $this->document;
+    $older->forceFill(['created_at' => now()->subDay(), 'ocr_status' => 'done'])->save();
+    $newer = Document::query()->create(['uploaded_by' => $this->owner->user_id, 'title' => 'DataWindow', 'original_name' => 'rechnung-kopie.pdf', 'in_print_tray' => true]);
+    foreach ([$older, $newer] as $document) {
+        DocumentFile::query()->create(['document_id' => $document->id, 'path' => 'x/'.$document->id.'.pdf', 'mime' => 'application/pdf', 'size' => 10, 'sha256' => str_repeat('a', 64)]);
+    }
+    $finder = app(DuplicateFinder::class);
+    $finder->check($newer->id);
+    $finder->check($older->id);
+    $proposal = Proposal::query()->sole();
+    expect($proposal->payload)->toBe(['keep_id' => $older->id, 'remove_id' => $newer->id]);
+
+    // Claude names the pair the other way round: the one proposal comes back.
+    $token = assistantToken($this->owner, ['read', 'cleanup']);
+    $call = static fn (string $name, array $args): array => json_decode(mcp($token, 'tools/call', ['name' => $name, 'arguments' => $args])['result']['content'][0]['text'], true);
+    expect($call('propose_duplicate', ['keep_id' => $newer->id, 'remove_id' => $older->id, 'reason' => 'Gleiche Datei.'])['proposal_id'])->toBe($proposal->id);
+
+    $listed = collect($call('list_documents', ['uploaded_from' => now()->format('Y-m-d'), 'uploaded_to' => now()->format('Y-m-d')])['data']);
+    expect($listed->pluck('id')->all())->toBe([$newer->id])
+        ->and($listed[0])->toMatchArray(['source' => 'printer', 'original_name' => 'rechnung-kopie.pdf', 'text_recognition' => 'none', 'fingerprints' => [str_repeat('a', 64)]]);
+
+    // docHamster's own proposal may be withdrawn; it is not filed again.
+    expect($call('withdraw_proposal', ['id' => $proposal->id])['message'])->toBe('Withdrawn.');
+    $finder->check($newer->id);
+    expect(Proposal::query()->where('status', Proposal::OPEN)->count())->toBe(0)
+        ->and(LogEntry::query()->where('event', 'assistant.proposal_withdrawn')->exists())->toBeTrue();
 });

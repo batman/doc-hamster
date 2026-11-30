@@ -63,7 +63,7 @@ return [
     'disconnect_title' => 'Disconnect “:name”?',
     'disconnect_text' => 'The assistant can no longer get in. You can connect again in Claude at any time.',
     'disconnected' => '“:name” disconnected.',
-    'log' => ['on' => 'Access for assistants opened', 'off' => 'Access for assistants closed, every assistant disconnected'],
+    'log' => ['on' => 'Access for assistants opened', 'off' => 'Access for assistants closed, every assistant disconnected', 'withdrawn' => ':connection withdrew a proposal (:kind, from :from)'],
     'consent' => [
         'title' => 'Connect an assistant',
         'heading' => '“:name” wants to access docHamster',

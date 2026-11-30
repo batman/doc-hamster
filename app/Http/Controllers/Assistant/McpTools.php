@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Assistant;
 
 use App\Domain\Assistant\AssistantAccess;
+use App\Domain\Assistant\DuplicateFinder;
 use App\Domain\Assistant\Proposal;
 use App\Domain\Assistant\ProposalVisibility;
 use App\Domain\Assistant\Straightener;
@@ -12,6 +13,7 @@ use App\Domain\Banking\Transaction;
 use App\Domain\Banking\TransactionMatch;
 use App\Domain\Documents\DocumentFile;
 use App\Domain\Documents\Folder;
+use App\Domain\Log\LogEntry;
 use App\Domain\Org\CurrentOrg;
 use App\Domain\Properties\Property;
 use App\Http\Badges;
@@ -61,18 +63,20 @@ final class McpTools
             ], 'additionalProperties' => false], $read],
             'get_transaction' => ['One booking', 'One booking with its documents (state confirmed = linked, suggested = docHamster\'s own suggestion) and up to 10 candidate documents with a score (0–100) and the reasons.', $one('The booking.'), $read],
             'list_folders' => ['Folders', 'The document folders; bank_matching tells whether its documents may be linked to bookings.', $none, $read],
-            'list_documents' => ['Documents', 'Documents the person may see, 50 per page, with what docHamster read from them (amount, date, sender, IBAN, invoice number), their size and the bookings they are linked to.', ['type' => 'object', 'properties' => [
-                'free_only' => ['type' => 'boolean', 'description' => 'Only documents that may be linked and are not linked to any booking yet.'],
-                'folder_id' => [...$id, 'description' => 'Only this folder.'],
-                'from' => $date('First document date'), 'to' => $date('Last document date'),
-                'search' => ['type' => 'string', 'description' => 'Text in the title, the recognised text or a property.'], 'page' => $page,
-            ], 'additionalProperties' => false], $read],
-            'get_document' => ['One document', 'One document with all its properties, its files (type, size) and its recognised text.', $one('The document.'), $read],
-            'get_page_image' => ['Look at a page', 'One page of a document as a picture (JPEG, at most 1600 px): photos and scanned PDFs. Use it to check what the text recognition read and to measure a tilted receipt.', ['type' => 'object', 'properties' => [
+            'list_documents' => ['Documents', 'Documents the person may see, 50 per page, with what docHamster read from them (amount, date, sender, IBAN, invoice number), their size, the bookings they are linked to, '
+                .'text_recognition (running = still being read, an empty text means nothing yet; done; failed; off; none), source (upload, printer, mail, phone, assistant, api), original_name and the fingerprint of each file (SHA-256: the same fingerprint is the same file).', ['type' => 'object', 'properties' => [
+                    'free_only' => ['type' => 'boolean', 'description' => 'Only documents that may be linked and are not linked to any booking yet.'],
+                    'folder_id' => [...$id, 'description' => 'Only this folder.'],
+                    'from' => $date('First document date'), 'to' => $date('Last document date'),
+                    'uploaded_from' => $date('First upload day'), 'uploaded_to' => $date('Last upload day (the same as uploaded_from = uploaded that day)'),
+                    'search' => ['type' => 'string', 'description' => 'Text in the title, the recognised text or a property.'], 'page' => $page,
+                ], 'additionalProperties' => false], $read],
+            'get_document' => ['One document', 'One document with all its properties, its number of pages, its files (type, size, fingerprint) and its recognised text.', $one('The document.'), $read],
+            'get_page_image' => ['Look at a page', 'One page of a document as a picture (JPEG, at most 1600 px): photos and every PDF (scans, PDFs with text, printed ones); get_document tells the number of pages. Use it to check what the text recognition read and to measure a tilted receipt.', ['type' => 'object', 'properties' => [
                 'document_id' => [...$id, 'description' => 'The document.'], 'page' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Page number, 1 = first (default).'],
             ], 'required' => ['document_id'], 'additionalProperties' => false], AssistantAccess::IMAGES],
             'list_proposals' => ['Your open proposals', 'The proposals still waiting for the person, so nothing is proposed twice.', $none, $read],
-            'withdraw_proposal' => ['Withdraw a proposal', 'Takes back one of your own proposals that is still waiting (a mistake, or a better one replaces it).', $one('The proposal.'), $read],
+            'withdraw_proposal' => ['Withdraw a proposal', 'Takes back a proposal that is still waiting – one of your own, or one docHamster filed itself (from "docHamster" in list_proposals, e.g. a duplicate pair where the other one should stay).', $one('The proposal.'), $read],
             'propose_link' => ['Propose a link', 'Proposes that this document belongs to this booking. The person takes it over or not.', $propose(['transaction_id' => [...$id, 'description' => 'The booking.'], 'document_id' => [...$id, 'description' => 'The document.']]), AssistantAccess::PROPOSE_LINK],
             'propose_unlink' => ['Propose unlinking', 'Proposes removing the link between this document and this booking because it does not fit (the document stays).', $propose(['transaction_id' => [...$id, 'description' => 'The booking.'], 'document_id' => [...$id, 'description' => 'The document.']]), AssistantAccess::PROPOSE_LINK],
             'propose_move' => ['Propose a folder', 'Proposes moving the document into this folder (tidying up).', $propose(['document_id' => [...$id, 'description' => 'The document.'], 'folder_id' => [...$id, 'description' => 'The target folder.']]), AssistantAccess::PROPOSE_MOVE],
@@ -190,7 +194,8 @@ final class McpTools
             'get_transaction' => [BankApiController::class, 'transaction', ['id' => $text('id')], []],
             'list_folders' => [DocumentApiController::class, 'folders', [], []],
             'list_documents' => [DocumentApiController::class, 'documents', [], ['free' => ($args['free_only'] ?? false) === true ? '1' : null, 'folder' => $args['folder_id'] ?? null,
-                'from' => $args['from'] ?? null, 'to' => $args['to'] ?? null, 'q' => $args['search'] ?? null, 'page' => $args['page'] ?? null]],
+                'from' => $args['from'] ?? null, 'to' => $args['to'] ?? null, 'uploaded_from' => $args['uploaded_from'] ?? null, 'uploaded_to' => $args['uploaded_to'] ?? null,
+                'q' => $args['search'] ?? null, 'page' => $args['page'] ?? null]],
             default => [DocumentApiController::class, 'document', ['id' => $text('id')], []],
         };
         $request = Request::create('/api/v1', 'GET', array_filter($input, static fn (mixed $v): bool => $v !== null && $v !== ''), [], [], ['REMOTE_ADDR' => $outer->ip()]);
@@ -259,7 +264,8 @@ final class McpTools
     }
 
     /**
-     * A52: an assistant takes back one of its own open proposals.
+     * A52: an assistant takes back one of its own open proposals – point 51: also one docHamster filed itself (a
+     * duplicate it found), never another connection's. A134: the Logbuch names who took it back.
      *
      * @return array{bool, string}
      */
@@ -267,11 +273,16 @@ final class McpTools
     {
         $key = $outer->attributes->get(AuthenticateAccessKey::ATTRIBUTE);
         $proposal = Proposal::query()->where('status', Proposal::OPEN)->whereKey($id)->first();
-        if ($proposal === null || $proposal->assistant === null || $proposal->assistant !== $key?->name) {
+        $mine = $proposal !== null && $proposal->assistant !== null && $proposal->assistant === $key?->name;
+        // Never one about what this person may not see (A95).
+        $docHamster = $proposal !== null && $proposal->assistant === DuplicateFinder::NAME && ProposalVisibility::filter($proposal->newCollection([$proposal]))->isNotEmpty();
+        if ($proposal === null || (! $mine && ! $docHamster)) {
             return [true, (string) __('assistant.propose_unknown.proposal')];
         }
         $proposal->update(['status' => Proposal::WITHDRAWN, 'decided_at' => now()]);
         Badges::forget();
+        LogEntry::write('general', 'event', (string) __('assistant.log.withdrawn', ['connection' => (string) $key?->name, 'from' => (string) $proposal->assistant,
+            'kind' => (string) __('proposals.kinds.'.$proposal->kind)]), 'assistant.proposal_withdrawn', body: $proposal->reason);
 
         return [false, self::json(['proposal_id' => $proposal->id, 'message' => 'Withdrawn.'])];
     }

@@ -33,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property bool $in_print_tray came from the printer "docHamster" (the source before the source column)
  * @property Carbon|null $inbox_done_at marked "Erledigt" in the Posteingang (point 153)
  * @property string|null $source upload|printer|mail|phone|api, null = upload (points 151/152)
+ * @property string|null $original_name the file's own name as it came in (point 55), null for older documents
  * @property Carbon $created_at
  * @property Carbon|null $last_opened_at
  * @property Carbon|null $last_downloaded_at
@@ -47,7 +48,7 @@ final class Document extends Model
     use HasUlids;
     use SoftDeletes;
 
-    protected $fillable = ['org_id', 'folder_id', 'uploaded_by', 'title', 'doc_date', 'note', 'in_print_tray', 'inbox_done_at', 'source'];
+    protected $fillable = ['org_id', 'folder_id', 'uploaded_by', 'title', 'doc_date', 'note', 'in_print_tray', 'inbox_done_at', 'source', 'original_name'];
 
     /**
      * @return array<string, string>

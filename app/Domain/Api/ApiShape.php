@@ -9,6 +9,7 @@ use App\Domain\Banking\Transaction;
 use App\Domain\Banking\TransactionMatch;
 use App\Domain\Documents\Document;
 use App\Domain\Documents\DocumentFile;
+use App\Domain\Documents\Inbox;
 use Illuminate\Support\Collection;
 
 /**
@@ -63,10 +64,13 @@ final class ApiShape
         $links = TransactionMatch::query()->whereIn('document_id', $documents->pluck('id')->all())->get(['document_id', 'transaction_id', 'state'])
             ->groupBy('document_id');
         // D-040: the size, so an assistant can propose shrinking a too large scan.
-        $sizes = DocumentFile::query()->whereIn('document_id', $documents->pluck('id')->all())->groupBy('document_id')
-            ->selectRaw('document_id, sum(size) as bytes')->pluck('bytes', 'document_id');
+        $files = DocumentFile::query()->whereIn('document_id', $documents->pluck('id')->all())->orderBy('page_no')->get(['document_id', 'size', 'sha256'])->groupBy('document_id');
 
-        return array_values($documents->map(fn (Document $document): array => [...$this->document($document, $facts[$document->id] ?? [], $links->get($document->id, collect())), 'size_bytes' => (int) ($sizes[$document->id] ?? 0)])->all());
+        return array_values($documents->map(fn (Document $document): array => [...$this->document($document, $facts[$document->id] ?? [], $links->get($document->id, collect())),
+            'size_bytes' => (int) $files->get($document->id, collect())->sum('size'),
+            // Point 52: the SHA-256 of each file – the same fingerprint is the same file, whatever it is called.
+            'fingerprints' => $files->get($document->id, collect())->pluck('sha256')->filter()->values()->all(),
+        ])->all());
     }
 
     /**
@@ -84,6 +88,11 @@ final class ApiShape
             'date' => $fact['invoice_date'] ?? null,
             'time' => $fact['time'] ?? null,
             'uploaded' => $document->created_at->format('Y-m-d'),
+            'uploaded_at' => $document->created_at->format('Y-m-d H:i'),
+            // Points 53, 55: whether the text is read yet, where the document came from and the file's own name.
+            'text_recognition' => self::recognition($document->getAttribute('ocr_status')),
+            'source' => Inbox::sourceOf($document),
+            'original_name' => $document->getAttribute('original_name'),
             'folder_id' => $document->folder_id,
             'amount_minor' => $amount,
             'amount' => $amount === null ? null : self::decimal($amount),
@@ -94,6 +103,18 @@ final class ApiShape
             'linked' => $links->where('state', TransactionMatch::CONFIRMED)->pluck('transaction_id')->values()->all(),
             'suggested_for' => $links->where('state', TransactionMatch::SUGGESTED)->pluck('transaction_id')->values()->all(),
         ];
+    }
+
+    /** running = the text is still being read (an empty text means nothing yet); done; failed; off = no recognition on this server; none = never read. */
+    public static function recognition(mixed $status): string
+    {
+        return match ($status) {
+            'done' => 'done',
+            'failed' => 'failed',
+            'unavailable' => 'off',
+            null => 'none',
+            default => 'running',
+        };
     }
 
     /** -5400 → "-54.00". */

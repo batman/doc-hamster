@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Assistant;
 
 use App\Domain\Documents\DocumentFile;
+use App\Domain\Documents\PdfPages;
 use App\Domain\Documents\Thumbnail;
 use App\Domain\Optimize\Pdf\ScanPdf;
 use Illuminate\Support\Facades\Storage;
@@ -16,7 +17,7 @@ use Throwable;
  * straightened receipt it proposed (right "Geraderücken vorschlagen"). The assistant measures, docHamster only carries
  * it out: the receipt is turned by `angle` degrees (clockwise tilt seen in the photo, undone counter-clockwise) and cut
  * out as the rectangle the assistant gave – its centre (cx, cy) and its size (w, h) as parts of the photo's width and
- * height, measured along the receipt itself. GD only. Photos (JPEG, PNG, WebP) can be straightened; scan PDFs can be
+ * height, measured along the receipt itself. GD only. Photos (JPEG, PNG, WebP) can be straightened; every PDF can be
  * looked at page by page.
  */
 final class Straightener
@@ -43,15 +44,7 @@ final class Straightener
                 return [...self::jpeg(self::fit($image, self::LOOK_SIDE)), 'pages' => 1];
             }
             if ($file->mime === 'application/pdf') {
-                $scan = ScanPdf::read((string) file_get_contents($path));
-                $one = $scan->pages[$page - 1] ?? null;
-                $image = $one === null ? false : @imagecreatefromstring($one->jpeg);
-                if ($image === false) {
-                    // A54: a PDF with a text layer has no scan inside – drawn by Imagick where the server has it.
-                    return self::rendered($path, $page);
-                }
-
-                return [...self::jpeg(self::fit($image, self::LOOK_SIDE)), 'pages' => count($scan->pages)];
+                return self::pdfPage($path, $page);
             }
         } catch (Throwable) {
             return null;
@@ -61,36 +54,29 @@ final class Straightener
     }
 
     /**
-     * A54: one page of a PDF drawn by Imagick (Ghostscript behind it), null without Imagick or when it fails.
+     * A scan PDF hands out its own page pictures; every other PDF (text layer, Drucken function – point 50) is drawn.
      *
      * @return array{jpeg: string, width: int, height: int, pages: int}|null
      */
-    private static function rendered(string $path, int $page): ?array
+    private static function pdfPage(string $path, int $page): ?array
     {
-        if (! class_exists(\Imagick::class)) {
-            return null;
-        }
         try {
-            $pages = new \Imagick;
-            $pages->pingImage($path);
-            $count = $pages->getNumberImages();
-            $pages->clear();
-            if ($page > $count) {
-                return null;
+            $scan = ScanPdf::read((string) file_get_contents($path));
+            $one = $scan->pages[$page - 1] ?? null;
+            $image = $one === null ? false : @imagecreatefromstring($one->jpeg);
+            if ($image !== false) {
+                return [...self::jpeg(self::fit($image, self::LOOK_SIDE)), 'pages' => count($scan->pages)];
             }
-            $im = new \Imagick;
-            $im->setResolution(150, 150);
-            $im->readImage($path.'['.($page - 1).']');
-            $im->setImageBackgroundColor('white');
-            $im = $im->mergeImageLayers(\Imagick::LAYERMETHOD_FLATTEN);
-            $im->setImageFormat('png');
-            $image = @imagecreatefromstring($im->getImageBlob());
-            $im->clear();
-
-            return $image === false ? null : [...self::jpeg(self::fit($image, self::LOOK_SIDE)), 'pages' => $count];
         } catch (Throwable) {
+            // Not a scan: drawn below.
+        }
+        $pages = PdfPages::count($path);
+        if ($pages !== null && $page > $pages) {
             return null;
         }
+        $image = PdfPages::draw($path, $page);
+
+        return $image === null ? null : [...self::jpeg(self::fit($image, self::LOOK_SIDE)), 'pages' => $pages ?? $page];
     }
 
     /**

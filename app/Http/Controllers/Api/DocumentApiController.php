@@ -9,11 +9,13 @@ use App\Domain\Banking\CsvStatement;
 use App\Domain\Banking\TransactionMatch;
 use App\Domain\Documents\Document;
 use App\Domain\Documents\Folder;
+use App\Domain\Documents\PdfPages;
 use App\Domain\Org\CurrentOrg;
 use App\Domain\Properties\DocumentProperty;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * The interface's document part (D-040, api/v1): the documents the person may see – as a list (folder, period,
@@ -38,10 +40,13 @@ final class DocumentApiController
     {
         $data = $request->validate([
             'free' => ['nullable', 'boolean'], 'folder' => ['nullable', 'string'], 'from' => ['nullable', 'string'], 'to' => ['nullable', 'string'],
-            'q' => ['nullable', 'string', 'max:200'], 'page' => ['nullable', 'integer', 'min:1'],
+            'uploaded_from' => ['nullable', 'string'], 'uploaded_to' => ['nullable', 'string'], 'q' => ['nullable', 'string', 'max:200'], 'page' => ['nullable', 'integer', 'min:1'],
         ]);
         $from = CsvStatement::normaliseDate((string) ($data['from'] ?? ''));
         $to = CsvStatement::normaliseDate((string) ($data['to'] ?? ''));
+        // Point 54: by the day it came in, next to the Belegdatum.
+        $upFrom = CsvStatement::normaliseDate((string) ($data['uploaded_from'] ?? ''));
+        $upTo = CsvStatement::normaliseDate((string) ($data['uploaded_to'] ?? ''));
         $search = trim((string) ($data['q'] ?? ''));
         $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
 
@@ -51,6 +56,8 @@ final class DocumentApiController
             ->when(($data['folder'] ?? null) !== null, static fn (Builder $q) => $q->where('folder_id', $data['folder']))
             ->when($from !== null, static fn (Builder $q) => $q->whereDate('doc_date', '>=', (string) $from))
             ->when($to !== null, static fn (Builder $q) => $q->whereDate('doc_date', '<=', (string) $to))
+            ->when($upFrom !== null, static fn (Builder $q) => $q->where('created_at', '>=', $upFrom.' 00:00:00'))
+            ->when($upTo !== null, static fn (Builder $q) => $q->where('created_at', '<=', $upTo.' 23:59:59'))
             ->when($search !== '', static fn (Builder $q) => $q->where(static fn (Builder $w) => $w->where('title', 'like', $like)
                 ->orWhere('ocr_text', 'like', $like)->orWhereHas('properties', static fn (Builder $p) => $p->where('value_text', 'like', $like))))
             ->orderByDesc('doc_date')->orderByDesc('created_at')
@@ -72,7 +79,9 @@ final class DocumentApiController
         return response()->json([
             ...$shape->documents(collect([$document]))[0],
             'note' => $document->note,
-            'files' => $document->files()->get(['mime', 'size'])->map(static fn ($f): array => ['type' => $f->mime, 'size_bytes' => (int) $f->size])->all(),
+            // Point 57: the pages get_page_image can show – one per photo, a PDF's own pages.
+            'pages' => self::pages($document),
+            'files' => $document->files()->orderBy('page_no')->get(['mime', 'size', 'sha256'])->map(static fn ($f): array => ['type' => $f->mime, 'size_bytes' => (int) $f->size, 'fingerprint' => $f->sha256])->all(),
             'properties' => $document->properties()->with('property')->get()->map(static fn (DocumentProperty $p): array => [
                 'name' => $p->property->name,
                 'value' => $p->value_text ?? ($p->value_int !== null ? ($p->property->type === 'amount' ? ApiShape::decimal($p->value_int).' '.($p->currency ?? '') : (string) $p->value_int) : $p->value_date?->format('Y-m-d')),
@@ -81,5 +90,15 @@ final class DocumentApiController
             'text' => mb_substr($text, 0, self::TEXT_MAX),
             'text_cut' => mb_strlen($text) > self::TEXT_MAX,
         ]);
+    }
+
+    private static function pages(Document $document): ?int
+    {
+        $files = $document->files()->get(['mime', 'path']);
+        if ($files->count() !== 1 || $files->first()?->mime !== 'application/pdf') {
+            return $files->count();
+        }
+
+        return PdfPages::count(Storage::disk('local')->path((string) $files->first()->path));
     }
 }
