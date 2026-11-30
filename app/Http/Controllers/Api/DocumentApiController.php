@@ -10,11 +10,13 @@ use App\Domain\Banking\TransactionMatch;
 use App\Domain\Documents\Document;
 use App\Domain\Documents\Folder;
 use App\Domain\Documents\PdfPages;
+use App\Domain\Documents\TrashInfo;
 use App\Domain\Org\CurrentOrg;
 use App\Domain\Properties\DocumentProperty;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -40,7 +42,7 @@ final class DocumentApiController
     {
         $data = $request->validate([
             'free' => ['nullable', 'boolean'], 'folder' => ['nullable', 'string'], 'from' => ['nullable', 'string'], 'to' => ['nullable', 'string'],
-            'uploaded_from' => ['nullable', 'string'], 'uploaded_to' => ['nullable', 'string'], 'q' => ['nullable', 'string', 'max:200'], 'page' => ['nullable', 'integer', 'min:1'],
+            'uploaded_from' => ['nullable', 'string'], 'uploaded_to' => ['nullable', 'string'], 'trash' => ['nullable', 'boolean'], 'q' => ['nullable', 'string', 'max:200'], 'page' => ['nullable', 'integer', 'min:1'],
         ]);
         $from = CsvStatement::normaliseDate((string) ($data['from'] ?? ''));
         $to = CsvStatement::normaliseDate((string) ($data['to'] ?? ''));
@@ -50,7 +52,13 @@ final class DocumentApiController
         $search = trim((string) ($data['q'] ?? ''));
         $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
 
+        // Point 62: the Papierkorb instead, for whoever may handle it – newest deletion first.
+        $trash = $request->boolean('trash');
+        if ($trash && ! Gate::allows('documents.trash')) {
+            abort(403, __('api.trash_not_allowed'));
+        }
         $page = BankApiController::visible($org)
+            ->when($trash, static fn (Builder $q) => $q->withPrintTray()->inTrash()->orderByDesc('deleted_at'))
             ->when($request->boolean('free'), static fn (Builder $q) => $q->matchable()
                 ->whereDoesntHave('matches', static fn (Builder $m) => $m->where('state', TransactionMatch::CONFIRMED)))
             ->when(($data['folder'] ?? null) !== null, static fn (Builder $q) => $q->where('folder_id', $data['folder']))
@@ -73,12 +81,13 @@ final class DocumentApiController
     /** One document: what the list shows, every property and the recognised text. */
     public function document(string $id, CurrentOrg $org, ApiShape $shape): JsonResponse
     {
-        $document = BankApiController::visible($org)->whereKey($id)->first() ?? abort(404, __('api.document_missing'));
+        $document = self::find($id, $org) ?? abort(404, __('api.document_missing'));
         $text = (string) $document->getAttribute('ocr_text');
 
         return response()->json([
             ...$shape->documents(collect([$document]))[0],
             'note' => $document->note,
+            ...($document->trashed() ? ['deleted' => TrashInfo::line($document, TrashInfo::for(collect([$document]))[$document->id] ?? null)] : []),
             // Point 57: the pages get_page_image can show – one per photo, a PDF's own pages.
             'pages' => self::pages($document),
             'files' => $document->files()->orderBy('page_no')->get(['mime', 'size', 'sha256'])->map(static fn ($f): array => ['type' => $f->mime, 'size_bytes' => (int) $f->size, 'fingerprint' => $f->sha256])->all(),
@@ -90,6 +99,13 @@ final class DocumentApiController
             'text' => mb_substr($text, 0, self::TEXT_MAX),
             'text_cut' => mb_strlen($text) > self::TEXT_MAX,
         ]);
+    }
+
+    /** A document the person sees – point 62: also one in the Papierkorb, for whoever may handle it. */
+    public static function find(string $id, CurrentOrg $org): ?Document
+    {
+        return BankApiController::visible($org)->whereKey($id)->first()
+            ?? (Gate::allows('documents.trash') ? BankApiController::visible($org)->withPrintTray()->inTrash()->whereKey($id)->first() : null);
     }
 
     private static function pages(Document $document): ?int

@@ -10,6 +10,7 @@ return [
     'closed' => 'Der Zugang für Assistenten ist zu (Einstellungen → Assistenten).',
     'booking_missing' => 'Diese Buchung gibt es nicht (oder nicht für diese Person).',
     'document_missing' => 'Dieses Dokument gibt es nicht (oder nicht für diese Person).',
+    'trash_not_allowed' => 'Den Papierkorb darf diese Person nicht sehen.',
     'match_missing' => 'Diese Buchung und dieses Dokument sind nicht verknüpft und nicht vorgeschlagen.',
     'not_matchable' => 'Das Dokument liegt in einem Ordner ohne Bankabgleich und kann nicht verknüpft werden.',
 ];

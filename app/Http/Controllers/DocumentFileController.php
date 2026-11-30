@@ -11,6 +11,7 @@ use App\Domain\Documents\TextDocument;
 use App\Domain\Org\CurrentOrg;
 use App\Http\Controllers\Concerns\ScopesDocuments;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -58,6 +59,8 @@ final class DocumentFileController
         // Explicit query, not route binding: bindings run before the `org` middleware sets the scope.
         $file = DocumentFile::query()->whereKey($id)->firstOrFail();
 
-        return [$file, $this->visible($request)->withPrintTray()->whereKey($file->document_id)->firstOrFail()];
+        // Point 58: a document in the Papierkorb is still seen and downloaded by whoever may handle the Papierkorb.
+        return [$file, $this->visible($request)->withPrintTray()->when(Gate::allows('documents.trash'), static fn ($q) => $q->withTrashed())
+            ->whereKey($file->document_id)->firstOrFail()];
     }
 }

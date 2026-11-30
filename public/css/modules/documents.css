@@ -125,7 +125,8 @@
 
 /* Moved from core (point 243, A437): styles only the documents and folders windows use. */
 .trash-list li { flex-wrap: wrap; row-gap: .1rem; }
-.trash-title { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.trash-title { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; }
+.trash-title .muted { margin-left: 0; white-space: normal; }
 .doc-rename { flex: 1; min-width: 8rem; margin: 0; } /* .edit-field */
 .pick-row.is-static > .doc-folder { position: relative; z-index: 1; }
 /* Folder window: one step up or down among the siblings (A163). */

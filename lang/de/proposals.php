@@ -47,6 +47,8 @@ return [
     'rejected' => 'Vorschlag abgelehnt.',
     'all_done' => '{0} Nichts übernommen.|{1} :count Vorschlag übernommen.|[2,*] :count Vorschläge übernommen.',
     'all_failed' => '{1} :count ging nicht mehr.|[2,*] :count gingen nicht mehr.',
+    'all_conflicts' => '{1} 1 Vorschlag widerspricht einem anderen und bleibt offen – bitte einzeln entscheiden.|[2,*] :count Vorschläge widersprechen einander und bleiben offen – bitte einzeln entscheiden.',
+    'conflict' => 'Widerspricht einem anderen Vorschlag (sonst lägen beide Dokumente im Papierkorb). Bitte einzeln entscheiden – „Alle übernehmen“ lässt ihn aus.',
     'done' => [
         'folder_create' => '{0} Ordner „:name“ angelegt.|{1} Ordner „:name“ angelegt, 1 Dokument liegt darin.|[2,*] Ordner „:name“ angelegt, :count Dokumente liegen darin.',
         'folder_rename' => '„:old“ heißt jetzt „:name“.',

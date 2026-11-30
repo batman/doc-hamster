@@ -22,6 +22,8 @@ return [
     'restore' => 'Restore',
     'restored' => 'Document restored.',
     'deleted_at' => 'deleted on :date',
+    'trash_info' => ['by' => 'deleted on :date by :person', 'proposal' => '(proposal “:kind” from :from)'],
+    'trash_detail' => ['readonly' => 'In the Papierkorb – view only. Restore it to edit it.', 'was_in' => 'Was in', 'inbox' => 'Posteingang', 'deleted' => 'Deleted', 'original_name' => 'File name'],
     'share_link' => 'Create link',
     'share_mail' => 'Send by e-mail',
     'share_url_label' => 'Link',

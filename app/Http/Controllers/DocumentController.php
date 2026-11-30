@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLog;
 use App\Domain\Documents\Folder;
+use App\Domain\Documents\TrashInfo;
 use App\Domain\Org\CurrentOrg;
 use App\Http\Controllers\Concerns\ScopesDocuments;
 use App\Http\Documents\DocumentListing;
@@ -22,6 +23,8 @@ use Illuminate\Validation\Rule;
 final class DocumentController
 {
     use ScopesDocuments;
+
+    private const TRASH_VIEWS = ['list', 'small', 'large'];
 
     public function index(Request $request): View
     {
@@ -149,13 +152,46 @@ final class DocumentController
      */
     public function trash(Request $request): View
     {
-        return view('documents.trash', [
-            'documents' => $this->visible($request)->withPrintTray()->inTrash()->with('files')->latest('deleted_at')->limit(200)->get(),
+        return view('documents.trash', $this->trashListing($request));
+    }
+
+    /** Point 58: one document of the Papierkorb beside it – only to look at, with download and restore. */
+    public function trashShow(Request $request, string $id): View
+    {
+        $open = $this->visible($request)->withPrintTray()->inTrash()->with(['files', 'folder'])->whereKey($id)->firstOrFail();
+
+        return view('documents.trash', [...$this->trashListing($request), 'open' => $open]);
+    }
+
+    /** Point 60: list, small or large icons – the window's ?view=, else the one chosen last in this session. */
+    public function trashView(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['view' => ['required', Rule::in(self::TRASH_VIEWS)]]);
+        $request->session()->put('trash_view', $data['view']);
+
+        return redirect()->route('documents.trash', ['view' => $data['view']]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function trashListing(Request $request): array
+    {
+        $view = (string) $request->query('view', (string) $request->session()->get('trash_view', 'list'));
+        $documents = $this->visible($request)->withPrintTray()->inTrash()->with('files')->latest('deleted_at')->limit(200)->get();
+
+        return [
+            'documents' => $documents,
             'count' => $this->visible($request)->withPrintTray()->inTrash()->count(),
             'name' => Folder::trashName($this->organization()),
             // Point 207: emptyings that can still be undone, for the ⋯ menu.
             'emptied' => TrashController::batches($request),
-        ]);
+            'view' => in_array($view, self::TRASH_VIEWS, true) ? $view : 'list',
+            'views' => self::TRASH_VIEWS,
+            // Point 61: who deleted it and through which proposal.
+            'trashInfo' => TrashInfo::for($documents),
+            'open' => null,
+        ];
     }
 
     public function restore(Request $request, string $id, AuditLog $audit, CurrentOrg $org): RedirectResponse|JsonResponse

@@ -97,6 +97,8 @@ Route::middleware(['auth', 'org'])->group(function (): void {
     Route::post('notes/{id}/delete', [HomeController::class, 'destroy'])->name('notes.destroy');
     Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');
     Route::get('documents/trash', [DocumentController::class, 'trash'])->middleware('can:documents.trash')->name('documents.trash');
+    Route::post('documents/trash/view', [DocumentController::class, 'trashView'])->middleware('can:documents.trash')->name('documents.trash.view');
+    Route::get('documents/trash/{id}', [DocumentController::class, 'trashShow'])->middleware('can:documents.trash')->name('documents.trash.show');
     // Drag and drop of documents (points 75-77): before documents/{id}/…, so "bulk" is no id.
     Route::post('documents/bulk/move', [DocumentBulkController::class, 'move'])->middleware('can:documents.edit')->name('documents.bulk.move');
     Route::post('documents/bulk/trash', [DocumentBulkController::class, 'trash'])->middleware('can:documents.trash')->name('documents.bulk.trash');

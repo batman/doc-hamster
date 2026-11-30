@@ -76,6 +76,10 @@
                     <h3 class="card-head"><x-icon :name="\App\Http\Controllers\Assistant\ProposalController::ICONS[$kind]" />{{ __('proposals.tile.'.$kind) }}
                         @if ($proposal->sure === true)<span class="pill pill-ok">{{ __('proposals.sure') }}</span>@elseif ($proposal->sure === false)<span class="pill pill-warning">{{ __('proposals.unsure') }}</span>@endif
                     </h3>
+                    @if (isset($conflicts[$proposal->id]))
+                        {{-- Point 63, A141: it excludes another open proposal – not part of "Alle übernehmen". --}}
+                        <div class="notice"><x-icon name="alert-triangle" /> {{ __('proposals.conflict') }}</div>
+                    @endif
                     @if ($proposal->reason)
                         <p class="card-text">{{ $proposal->reason }}</p>
                     @endif

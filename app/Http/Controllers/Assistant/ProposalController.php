@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Assistant;
 
 use App\Domain\Assistant\Proposal;
+use App\Domain\Assistant\ProposalConflicts;
 use App\Domain\Assistant\ProposalRunner;
 use App\Domain\Assistant\ProposalVisibility;
 use App\Domain\Assistant\Straightener;
@@ -57,6 +58,7 @@ final class ProposalController
             ['path' => route('proposals.index'), 'query' => array_filter($filter, static fn (string $v): bool => $v !== '')]);
 
         return view('assistant.proposals', ['pages' => $pages, 'tiles' => $tiles, 'kinds' => $kinds, 'filter' => $filter, 'total' => $all->count(),
+            'conflicts' => ProposalConflicts::find($all),
             'sure' => $matching->filter(static fn (Proposal $p): bool => $p->sure === true)->count()]);
     }
 
@@ -112,13 +114,21 @@ final class ProposalController
             $filter['sure'] = 'sure';
         }
         $done = $failed = 0;
-        foreach ($this->matching($filter, $values)[0] as $proposal) {
+        $list = $this->matching($filter, $values)[0];
+        // Point 63, A140: proposals that exclude each other stay open – the person decides them one at a time.
+        $conflicts = ProposalConflicts::find(ProposalVisibility::filter(Proposal::query()->where('status', Proposal::OPEN)->get()));
+        $skipped = $list->filter(static fn (Proposal $p): bool => isset($conflicts[$p->id]))->count();
+        foreach ($list as $proposal) {
+            if (isset($conflicts[$proposal->id])) {
+                continue;
+            }
             $this->run($proposal, $runner, false, $request->ip());
             $proposal->status === 'accepted' ? $done++ : $failed++;
         }
 
         return $this->answer($request, trans_choice('proposals.all_done', $done, ['count' => $done])
-            .($failed > 0 ? ' '.trans_choice('proposals.all_failed', $failed, ['count' => $failed]) : ''), $done === 0 && $failed > 0);
+            .($failed > 0 ? ' '.trans_choice('proposals.all_failed', $failed, ['count' => $failed]) : '')
+            .($skipped > 0 ? ' '.trans_choice('proposals.all_conflicts', $skipped, ['count' => $skipped]) : ''), $done === 0 && ($failed > 0 || $skipped > 0));
     }
 
     private function run(Proposal $proposal, ProposalRunner $runner, bool $swap, ?string $ip): string

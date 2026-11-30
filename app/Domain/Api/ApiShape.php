@@ -93,6 +93,9 @@ final class ApiShape
             'text_recognition' => self::recognition($document->getAttribute('ocr_status')),
             'source' => Inbox::sourceOf($document),
             'original_name' => $document->getAttribute('original_name'),
+            // Point 62: a document in the Papierkorb says so.
+            'in_trash' => $document->trashed(),
+            'deleted_at' => $document->deleted_at?->format('Y-m-d H:i'),
             'folder_id' => $document->folder_id,
             'amount_minor' => $amount,
             'amount' => $amount === null ? null : self::decimal($amount),

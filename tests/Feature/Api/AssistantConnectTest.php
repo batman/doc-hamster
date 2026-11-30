@@ -312,3 +312,14 @@ it('files a duplicate pair once whichever side is checked, lets Claude withdraw 
     expect(Proposal::query()->where('status', Proposal::OPEN)->count())->toBe(0)
         ->and(LogEntry::query()->where('event', 'assistant.proposal_withdrawn')->exists())->toBeTrue();
 });
+
+it('reads the Papierkorb and its documents, read only (point 62)', function (): void {
+    $this->document->delete();
+    $token = assistantToken($this->owner, ['read']);
+    $call = static fn (string $name, array $args): array => json_decode(mcp($token, 'tools/call', ['name' => $name, 'arguments' => $args])['result']['content'][0]['text'], true);
+
+    $trash = $call('list_trash', []);
+    expect(array_column($trash['data'], 'id'))->toBe([$this->document->id])->and($trash['data'][0]['in_trash'])->toBeTrue()
+        ->and(array_column($call('list_documents', [])['data'], 'id'))->not->toContain($this->document->id)
+        ->and($call('get_document', ['id' => $this->document->id]))->toHaveKey('deleted');
+});

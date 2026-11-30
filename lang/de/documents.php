@@ -22,6 +22,8 @@ return [
     'restore' => 'Wiederherstellen',
     'restored' => 'Dokument wiederhergestellt.',
     'deleted_at' => 'gelöscht am :date',
+    'trash_info' => ['by' => 'gelöscht am :date von :person', 'proposal' => '(Vorschlag „:kind“ von :from)'],
+    'trash_detail' => ['readonly' => 'Im Papierkorb – nur ansehen. Zum Bearbeiten erst wiederherstellen.', 'was_in' => 'Lag in', 'inbox' => 'Posteingang', 'deleted' => 'Gelöscht', 'original_name' => 'Dateiname'],
     'share_link' => 'Link erstellen',
     'share_mail' => 'Per E-Mail senden',
     'share_url_label' => 'Link',

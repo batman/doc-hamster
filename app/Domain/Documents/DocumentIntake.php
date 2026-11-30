@@ -53,7 +53,7 @@ final class DocumentIntake
                 'org_id' => $orgId,
                 'folder_id' => $folderId,
                 'uploaded_by' => $userId,
-                'title' => Str::limit($title, 250, ''),
+                'title' => Str::limit(self::readableTitle($title), 250, ''),
                 'in_print_tray' => $inPrintTray,
                 'source' => $source,
                 // Point 55: the file's own name as it came (upload, printer job, mail attachment, assistant).
@@ -89,6 +89,21 @@ final class DocumentIntake
         }
 
         return $document;
+    }
+
+    /**
+     * Point 59, A138: a full path (a print job named "C:\Users\…\Brief.pdf", "/home/…/scan.jpg") becomes its file name;
+     * every other title stays as it is.
+     */
+    public static function readableTitle(string $title): string
+    {
+        $title = trim($title);
+        if (preg_match('~^(?:[A-Za-z]:[\\\\/]|\\\\|/|file:/)~', $title) !== 1) {
+            return $title;
+        }
+        $name = trim((string) preg_replace('~^.*[\\\\/]~', '', $title));
+
+        return $name !== '' ? $name : $title;
     }
 
     /** Point 45/48: a document with this file (SHA-256 of its bytes) – one that is there wins over one in the Papierkorb; one being deleted for good counts as gone. */

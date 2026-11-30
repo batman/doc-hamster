@@ -47,6 +47,8 @@ return [
     'rejected' => 'Proposal rejected.',
     'all_done' => '{0} Nothing taken over.|{1} :count proposal taken over.|[2,*] :count proposals taken over.',
     'all_failed' => '{1} :count no longer worked.|[2,*] :count no longer worked.',
+    'all_conflicts' => '{1} 1 proposal contradicts another one and stays open – please decide it on its own.|[2,*] :count proposals contradict each other and stay open – please decide them one by one.',
+    'conflict' => 'Contradicts another proposal (both documents would end in the Papierkorb). Please decide it on its own – “Alle übernehmen” leaves it out.',
     'done' => [
         'folder_create' => '{0} Folder “:name” created.|{1} Folder “:name” created, 1 document is in it.|[2,*] Folder “:name” created, :count documents are in it.',
         'folder_rename' => '“:old” is now called “:name”.',

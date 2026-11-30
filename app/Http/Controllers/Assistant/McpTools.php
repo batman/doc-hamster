@@ -71,6 +71,9 @@ final class McpTools
                     'uploaded_from' => $date('First upload day'), 'uploaded_to' => $date('Last upload day (the same as uploaded_from = uploaded that day)'),
                     'search' => ['type' => 'string', 'description' => 'Text in the title, the recognised text or a property.'], 'page' => $page,
                 ], 'additionalProperties' => false], $read],
+            'list_trash' => ['Papierkorb', 'The documents in the Papierkorb (newest deletion first, 50 per page) with the same facts as list_documents and deleted_at – to check deletions. get_document and get_page_image also show them (get_document says who deleted it and through which proposal). Read only: restoring is up to the person.', ['type' => 'object', 'properties' => [
+                'search' => ['type' => 'string', 'description' => 'Text in the title, the recognised text or a property.'], 'page' => $page,
+            ], 'additionalProperties' => false], $read],
             'get_document' => ['One document', 'One document with all its properties, its number of pages, its files (type, size, fingerprint) and its recognised text.', $one('The document.'), $read],
             'get_page_image' => ['Look at a page', 'One page of a document as a picture (JPEG, at most 1600 px): photos and every PDF (scans, PDFs with text, printed ones); get_document tells the number of pages. Use it to check what the text recognition read and to measure a tilted receipt.', ['type' => 'object', 'properties' => [
                 'document_id' => [...$id, 'description' => 'The document.'], 'page' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Page number, 1 = first (default).'],
@@ -196,6 +199,7 @@ final class McpTools
             'list_documents' => [DocumentApiController::class, 'documents', [], ['free' => ($args['free_only'] ?? false) === true ? '1' : null, 'folder' => $args['folder_id'] ?? null,
                 'from' => $args['from'] ?? null, 'to' => $args['to'] ?? null, 'uploaded_from' => $args['uploaded_from'] ?? null, 'uploaded_to' => $args['uploaded_to'] ?? null,
                 'q' => $args['search'] ?? null, 'page' => $args['page'] ?? null]],
+            'list_trash' => [DocumentApiController::class, 'documents', [], ['trash' => '1', 'q' => $args['search'] ?? null, 'page' => $args['page'] ?? null]],
             default => [DocumentApiController::class, 'document', ['id' => $text('id')], []],
         };
         $request = Request::create('/api/v1', 'GET', array_filter($input, static fn (mixed $v): bool => $v !== null && $v !== ''), [], [], ['REMOTE_ADDR' => $outer->ip()]);
@@ -300,7 +304,7 @@ final class McpTools
      */
     private static function look(string $id, int $page, CurrentOrg $org): array
     {
-        $document = BankApiController::visible($org)->whereKey($id)->first();
+        $document = DocumentApiController::find($id, $org);
         if ($document === null) {
             return [true, (string) __('assistant.propose_unknown.document')];
         }
