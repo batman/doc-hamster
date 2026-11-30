@@ -22,7 +22,7 @@ concurrency:
 env:
   PHP_EXTENSIONS: pdo_mysql, mbstring, intl, sodium, fileinfo, exif, zip, gd
   # Minimum limits from D-010, so `dochamster:doctor` sees a compliant server.
-  PHP_INI: memory_limit=512M, upload_max_filesize=32M, post_max_size=32M
+  PHP_INI: memory_limit=1G, upload_max_filesize=32M, post_max_size=32M
 
 jobs:
   no-network:
