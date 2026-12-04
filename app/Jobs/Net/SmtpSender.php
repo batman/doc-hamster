@@ -11,7 +11,7 @@ use Symfony\Component\Mime\Email;
 use Throwable;
 
 /**
- * A126: sends the answer of the Mail-Eingang through the outgoing server (SMTP) of the same mailbox, with its user and
+ * A126: sends the answers of the Mail-Eingang (and point 65: documents a person sends) through the outgoing server (SMTP) of the same mailbox, with its user and
  * password. Like ImapClient it runs only while a person clicks (or opens the Posteingang), synchronously (D-020).
  */
 final class SmtpSender
@@ -28,16 +28,33 @@ final class SmtpSender
         }
     }
 
-    /** @param  array{to: string, subject: string, text: string, in_reply_to: string}  $message */
+    /**
+     * One e-mail through the outgoing server. Automatic ones (the answers, point 66 too) carry Auto-Submitted so no
+     * machine answers them; one a person sends (point 65) does not, and gets Reply-To (A147) and its files.
+     *
+     * @param  array{to: string|list<string>, subject: string, text: string, html?: string, in_reply_to?: string, reply_to?: string|null, attachments?: list<array{path: string, name: string, mime: string}>, auto?: bool}  $message
+     */
     public static function send(MailInbox $inbox, array $message): void
     {
-        $email = (new Email)->from((string) $inbox->replyFrom())->to($message['to'])->subject($message['subject'])->text($message['text']);
+        $email = (new Email)->from((string) $inbox->replyFrom())->to(...(array) $message['to'])->subject($message['subject'])->text($message['text']);
+        if (($message['html'] ?? '') !== '') {
+            $email->html($message['html']);
+        }
+        if (($message['reply_to'] ?? null) !== null && $message['reply_to'] !== '') {
+            $email->replyTo($message['reply_to']);
+        }
+        foreach ($message['attachments'] ?? [] as $file) {
+            $email->attachFromPath($file['path'], $file['name'], $file['mime']);
+        }
         $headers = $email->getHeaders();
-        $headers->addTextHeader('Auto-Submitted', 'auto-replied'); // RFC 3834: no answer to this answer
-        $headers->addTextHeader('X-Auto-Response-Suppress', 'All');
-        if ($message['in_reply_to'] !== '') {
-            $headers->addTextHeader('In-Reply-To', $message['in_reply_to']);
-            $headers->addTextHeader('References', $message['in_reply_to']);
+        if ($message['auto'] ?? true) {
+            $headers->addTextHeader('Auto-Submitted', 'auto-replied'); // RFC 3834: no answer to this answer
+            $headers->addTextHeader('X-Auto-Response-Suppress', 'All');
+        }
+        $inReplyTo = $message['in_reply_to'] ?? '';
+        if ($inReplyTo !== '') {
+            $headers->addTextHeader('In-Reply-To', $inReplyTo);
+            $headers->addTextHeader('References', $inReplyTo);
         }
         try {
             self::transport($inbox)->send($email);

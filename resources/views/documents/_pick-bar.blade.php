@@ -11,6 +11,10 @@
     </div>
     {{-- Point 237: the picked documents as one ZIP (documents-pick.js posts their ids). --}}
     <button type="button" class="control-button" data-pick-zip="{{ route('documents.zip') }}" aria-label="{{ __('documents.zip.picked') }}" data-tooltip="{{ __('documents.zip.picked') }}"><x-icon name="download" /></button>
+    {{-- Point 65: the picked documents by e-mail (the dialog is in the layout once the outgoing server is set up). --}}
+    @if (Gate::allows('exports.create') && \App\Domain\Mail\MailInbox::canSend())
+        <button type="button" class="control-button" data-pick-mail aria-label="{{ __('mail_send.button') }}" data-tooltip="{{ __('mail_send.button') }}"><x-icon name="send" /></button>
+    @endif
     @if (($doneUrl ?? null) !== null)
         <button type="button" class="control-button" data-pick-done="{{ $doneUrl }}" aria-label="{{ __('inbox.done') }}" data-tooltip="{{ __('inbox.done') }}"><x-icon name="check" /></button>
     @endif

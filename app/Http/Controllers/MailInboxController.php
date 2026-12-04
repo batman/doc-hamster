@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Auth\User;
 use App\Domain\Log\LogEntry;
+use App\Domain\Mail\MailContacts;
 use App\Domain\Mail\MailFetch;
 use App\Domain\Mail\MailInbox;
 use App\Domain\Org\CurrentOrg;
@@ -31,6 +33,7 @@ final class MailInboxController
             'inbox' => $inbox,
             'members' => array_keys(array_filter($inbox->allowed(), static fn (?string $user): bool => $user !== null)),
             'canManage' => Gate::allows('settings.manage'),
+            'ownEmail' => ($user = auth()->user()) instanceof User ? $user->email : null, // A147: placeholder of "Antworten gehen an"
         ]);
     }
 
@@ -53,6 +56,10 @@ final class MailInboxController
             'smtp_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'smtp_security' => ['nullable', Rule::in(MailInbox::SECURITY)],
             'after_fetch' => ['nullable', Rule::in(MailInbox::AFTER)],
+            'reject_reply' => ['nullable', 'boolean'],
+            'contacts' => ['nullable', 'string', 'max:20000'],
+            'reply_to' => ['nullable', 'string', 'max:254', 'email'],
+            'footer_text' => ['nullable', 'string', 'max:2000'],
         ]);
         $smtpSecurity = (string) ($data['smtp_security'] ?? 'ssl');
         $inbox = MailInbox::current();
@@ -72,6 +79,11 @@ final class MailInboxController
             'smtp_port' => (int) ($data['smtp_port'] ?? 0) ?: ($smtpSecurity === 'ssl' ? 465 : 587),
             'smtp_security' => $smtpSecurity,
             'after_fetch' => (string) ($data['after_fetch'] ?? 'move'),
+            'reject_reply' => (bool) ($data['reject_reply'] ?? true),
+            'contacts' => MailContacts::normalize((string) ($data['contacts'] ?? '')) ?: null,
+            'reply_to' => mb_strtolower(trim((string) ($data['reply_to'] ?? ''))) ?: null,
+            // A149: the default stays the default (null) until somebody writes another text.
+            'footer_text' => ($footer = trim((string) ($data['footer_text'] ?? ''))) !== '' && $footer !== __('mail_send.footer_default') ? $footer : null,
         ]);
         if (($data['password'] ?? '') !== '') {
             $inbox->password = (string) $data['password'];

@@ -75,6 +75,41 @@ final class Catalogue
     /** 172.4: bundles over the English pivot (Mozilla has no direct el→de): bundle => the pairs it installs. */
     private const array TRANSLATE_BUNDLES = ['el-de' => ['el-en', 'en-de']];
 
+    /**
+     * Point 64 (Sprachnotizen): speech recognition in the browser – OpenAI's Whisper "base" (multilingual, Apache-2.0)
+     * as ONNX from onnx-community on Hugging Face, pinned to one revision, run by transformers.js on ONNX Runtime Web
+     * (the speech engine pack below).
+     * 8-bit quantized encoder and merged decoder. Pinned 2026-12-04.
+     */
+    private const string WHISPER_URL = 'https://huggingface.co/onnx-community/whisper-base/resolve/27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c/';
+
+    /** file name (onnx/ files are served below onnx/) => [sha256, size] */
+    private const array WHISPER_FILES = [
+        'config.json' => ['f4d0608f7d918166da7edb3e188de5ef1bfe70d9802e785d271fd88111e9cf4b', 2243],
+        'generation_config.json' => ['61070cf8de25b1e9256e8e102ded49d8d24a8369ed36ef84fdf21549e68125a0', 3832],
+        'preprocessor_config.json' => ['a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d', 339],
+        'tokenizer.json' => ['27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566', 2480466],
+        'tokenizer_config.json' => ['2e036e4dbacfdeb7242c7d4ec4149f4a16e86026048f94d1637e3a8ee9c6a573', 282682],
+        'onnx/encoder_model_quantized.onnx' => ['5862993336bf33acd23736071aae2b32261d3b1b2f37780194460d4ef974dd46', 23201314],
+        'onnx/decoder_model_merged_quantized.onnx' => ['fa3ef9902734ce5ae6f9ef2bdb2ba9a6c4b5785b09f4f420ce036573dc9d090b', 53693315],
+    ];
+
+    /**
+     * The speech engine (point 64): transformers.js 4.3.1 (Apache-2.0) and the ONNX Runtime Web build it was made with
+     * (MIT, asyncify) – the JS glue and its wasm. A data pack, not in the repo: it is loaded only by whoever installs it.
+     */
+    private const string SPEECH_VERSION = '4.3.1';
+
+    /** @var array<string, array{0: string, 1: string, 2: int}> name => [url, sha256, bytes] */
+    private const array SPEECH_ENGINE = [
+        'transformers.min.js' => ['https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1/dist/transformers.min.js',
+            '8d6716d9086f57c30a4bf367dba61b887593573c770c454465e8019b2703e743', 586230],
+        'ort-wasm-simd-threaded.asyncify.mjs' => ['https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/ort-wasm-simd-threaded.asyncify.mjs',
+            '0966b6105cd936744498aa60df7a22cbd47af3374dbc64a9ab561c08a71e3611', 53057],
+        'ort-wasm-simd-threaded.asyncify.wasm' => ['https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.0-dev.20260914-8d85527a0/dist/ort-wasm-simd-threaded.asyncify.wasm',
+            '49871f5a4409519797e127440868a6d1923339d9185907f301a5b2a1d90af082', 26861777],
+    ];
+
     /** @var array<string, Extension>|null */
     private static ?array $all = null;
 
@@ -109,6 +144,16 @@ final class Catalogue
             }
             $all['translate-'.$pair] = new Extension('translate-'.$pair, Extension::DATA, 'translate', $version, $files, 'translate/'.$pair, $meta, ['translate-engine']);
         }
+        $files = [];
+        foreach (self::SPEECH_ENGINE as $name => [$url, $sha, $size]) {
+            $files[] = ['name' => $name, 'url' => $url, 'sha256' => $sha, 'size' => $size];
+        }
+        $all['speech-engine'] = new Extension('speech-engine', Extension::DATA, 'speech', self::SPEECH_VERSION, $files, 'speech/engine', ['hidden' => '1']);
+        $files = [];
+        foreach (self::WHISPER_FILES as $path => [$sha, $size]) {
+            $files[] = ['name' => basename($path), 'url' => self::WHISPER_URL.$path, 'sha256' => $sha, 'size' => $size];
+        }
+        $all['speech-whisper-base'] = new Extension('speech-whisper-base', Extension::DATA, 'speech', '1', $files, 'speech/whisper-base', ['model' => 'whisper-base'], ['speech-engine']);
         // D-041: code modules come from GitHub (Software → Module, the partner list) – Revolut too; none in this catalogue.
 
         return self::$all = $all;

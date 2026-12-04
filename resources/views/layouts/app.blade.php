@@ -84,7 +84,7 @@
                 $ocrOpen = $currentOrg->isSet() ? \App\Infrastructure\Environment\OcrProgress::open($currentOrg->id()) : ['open' => 0, 'total' => 0, 'done' => 0];
                 $ocrTip = __('ocr.nav_tooltip', ['count' => $ocrOpen['open']]).($ocrEngineError !== null ? ' · '.__('ocr.engine_error', ['reason' => $ocrEngineError]) : '');
             @endphp
-            <aside class="side" data-badges="{{ route('badges') }}">
+            <aside class="side" data-badges="{{ route('badges') }}" @can('documents.upload') data-mail-fetch="{{ route('inbox.mail.fetch') }}" @endcan>
                 <header class="site-header">
                     <button type="button" class="nav-toggle" aria-controls="nav" aria-expanded="true" aria-label="{{ __('app.nav.toggle') }}" data-tooltip="{{ __('app.nav.toggle') }}"><x-icon name="menu-2" /><span class="nav-dot" data-badge-any @unless (array_sum($badges) > 0) hidden @endunless></span></button>
                     <a class="brand" href="{{ route('home') }}"><img src="{{ asset('img/logo.png') }}" alt="{{ config('app.name') }}" width="476" height="186"></a>
@@ -114,6 +114,16 @@
                             <li><a class="nav-item tooltip-right" href="{{ route($entry['route']) }}" data-tooltip="{{ $entry['label'] }}" @if (request()->routeIs('m.'.$entry['module'].'.*')) aria-current="page" @endif><x-icon :name="$entry['icon']" /><span class="nav-text">{{ $entry['label'] }}</span></a></li>
                         @endforeach
                     </ul>
+                    {{-- Point 64: Sprachnotiz – only once the speech packs are installed (Software → Datenpakete). --}}
+                    @if ($speech = \App\Http\Controllers\SpeechController::ready())
+                        <button type="button" class="nav-item nav-voice tooltip-right" data-voice data-state="idle" aria-pressed="false"
+                            data-model="{{ $speech[0] }}" data-language="{{ app()->getLocale() }}" data-engine="{{ $speech[1] }}" data-models="{{ $speech[2] }}"
+                            data-worker="{{ asset('js/speech-worker.js') }}"
+                            data-idle="{{ __('app.voice.idle') }}" data-recording="{{ __('app.voice.recording') }}" data-working="{{ __('app.voice.working') }}"
+                            data-loading="{{ __('app.voice.loading') }}" data-no-field="{{ __('app.voice.no_field') }}" data-denied="{{ __('app.voice.denied') }}"
+                            data-nothing="{{ __('app.voice.nothing') }}" data-failed="{{ __('app.voice.failed') }}"
+                            data-tooltip="{{ __('app.voice.idle') }}" aria-label="{{ __('app.voice.idle') }}"><x-icon name="microphone" /><span class="nav-text">{{ __('app.voice.idle') }}</span></button>
+                    @endif
                     <form class="nav-logout" method="post" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit" class="nav-item tooltip-right" data-tooltip="{{ __('auth.logout') }}"><x-icon name="power" /><span class="nav-text">{{ __('auth.logout') }}</span></button>
@@ -164,6 +174,10 @@
             @if ($currentOrg->isSet() && Gate::allows('documents.upload'))
                 {{-- Points 27–29: the Hochlade-Dialog every way of uploading uses (core/upload.js). --}}
                 @include('components._upload-dialog')
+            @endif
+            @if ($currentOrg->isSet() && Gate::allows('exports.create') && \App\Domain\Mail\MailInbox::canSend())
+                {{-- Point 65: "Per E-Mail senden" from the selection bar (modules/mail-send.js). --}}
+                @include('components._mail-send-dialog')
             @endif
             @if ($currentOrg->isSet() && Gate::allows('documents.edit'))
                 {{-- The popup "Markieren als" (DocHamster.markAs, point 122.4): addresses and texts for properties.js. --}}

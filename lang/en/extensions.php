@@ -62,6 +62,9 @@ return [
     ],
     // Point 172: translation packs (group "translate").
     'translate_title' => 'Translation',
+    // Point 64: voice notes (group "speech").
+    'speech_title' => 'Voice notes',
+    'speech_intro' => 'With the microphone in the menu you speak text into the field the cursor is in. The speech is recognised in the browser (Whisper by OpenAI, Apache-2.0) – it never leaves your computer, the server does not compute. The first time, the browser downloads the speech data (a good 100 MB) once.',
     'translate_intro' => 'Translates the recognised text of a document – in the browser, with Mozilla\'s language models (Firefox Translations, MPL-2.0). The server does no work for it.',
     'translate_name' => 'Translation: :from → :to',
     'translate_text' => 'Language model by Mozilla, runs in the browser',
@@ -69,6 +72,7 @@ return [
     'translate_languages' => ['de' => 'German', 'en' => 'English', 'el' => 'Greek'],
     'items' => [
         'revolut' => ['name' => 'Revolut Business', 'text' => 'Fetch bookings directly from Revolut Business'],
+        'speech-whisper-base' => ['name' => 'Voice notes (Whisper)', 'text' => 'Speech recognition for the microphone in the menu – runs in the browser, understands German, English, Greek and many more languages'],
     ],
     'redo_languages' => 'Language',
     'redo_all' => 'All languages',

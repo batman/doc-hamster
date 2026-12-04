@@ -114,6 +114,22 @@
                 </div>
             </section>
 
+            {{-- Point 66: senders who are not allowed get one clear answer and their e-mail is deleted (A148 limits). --}}
+            <section class="card">
+                <h2 class="card-head"><x-icon name="ban" />{{ __('mail_inbox.reject') }}</h2>
+                <fieldset>
+                    <legend>{{ __('mail_inbox.reject_state') }}</legend>
+                    <span class="button-choice" data-choice>
+                        <input type="hidden" name="reject_reply" value="{{ $inbox->reject_reply ? '1' : '0' }}">
+                        <span class="switcher" role="group" aria-label="{{ __('mail_inbox.reject_state') }}">
+                            <button type="button" data-value="1" aria-pressed="{{ $inbox->reject_reply ? 'true' : 'false' }}">{{ __('mail_inbox.state_on') }}</button>
+                            <button type="button" data-value="0" aria-pressed="{{ $inbox->reject_reply ? 'false' : 'true' }}">{{ __('mail_inbox.state_off') }}</button>
+                        </span>
+                    </span>
+                    <p class="field-hint">{{ __('mail_inbox.reject_hint') }}</p>
+                </fieldset>
+            </section>
+
             <section class="card">
                 <h2 class="card-head"><x-icon name="send" />{{ __('mail_inbox.reply') }}</h2>
                 <fieldset>
@@ -131,6 +147,12 @@
                     <textarea id="mail-reply-text" name="reply_text" rows="3" placeholder="{{ __('mail_inbox.reply_default') }}">{{ $inbox->reply_text }}</textarea>
                     <p class="field-hint">{{ __('mail_inbox.reply_hint') }}</p>
                 </div>
+            </section>
+
+            {{-- The outgoing server of the same mailbox: answers, point 66 and sent documents (point 65) go out here. A147. --}}
+            <section class="card">
+                <h2 class="card-head"><x-icon name="send" />{{ __('mail_send.outgoing') }}</h2>
+                <p class="card-text">{{ __('mail_send.outgoing_hint') }}</p>
                 <div class="field">
                     <label for="mail-smtp-host">{{ __('mail_inbox.smtp_host') }}</label>
                     <input id="mail-smtp-host" name="smtp_host" value="{{ $inbox->smtp_host }}" placeholder="smtp.example.com" autocomplete="off" spellcheck="false">
@@ -150,6 +172,27 @@
                 <div class="field">
                     <label for="mail-smtp-port">{{ __('mail_inbox.port') }}</label>
                     <input id="mail-smtp-port" name="smtp_port" type="number" inputmode="numeric" min="1" max="65535" value="{{ $inbox->smtp_port }}">
+                </div>
+                <div class="field">
+                    <label for="mail-reply-to">{{ __('mail_send.reply_to') }}</label>
+                    <input id="mail-reply-to" name="reply_to" type="email" value="{{ $inbox->reply_to }}" placeholder="{{ $ownEmail ?? 'max.mustermann@example.com' }}" autocomplete="off" spellcheck="false">
+                    <p class="field-hint">{{ __('mail_send.reply_to_hint') }}</p>
+                </div>
+            </section>
+
+            {{-- Point 65: who documents may be sent to, and the text under every sent e-mail (A149). --}}
+            <section class="card">
+                <h2 class="card-head"><x-icon name="address-book" />{{ __('mail_send.card') }}</h2>
+                <p class="card-text">{{ __('mail_send.card_intro') }}</p>
+                <div class="field">
+                    <label for="mail-contacts">{{ __('mail_send.contacts') }}</label>
+                    <textarea id="mail-contacts" name="contacts" rows="5" spellcheck="false" placeholder="Max Mustermann &lt;max@example.com&gt;">{{ $inbox->contacts }}</textarea>
+                    <p class="field-hint">{{ __('mail_send.contacts_hint') }}</p>
+                </div>
+                <div class="field">
+                    <label for="mail-footer">{{ __('mail_send.footer') }}</label>
+                    <textarea id="mail-footer" name="footer_text" rows="3">{{ $inbox->footer_text ?? __('mail_send.footer_default') }}</textarea>
+                    <p class="field-hint">{{ __('mail_send.footer_hint') }}</p>
                 </div>
             </section>
             <noscript><button type="submit">{{ __('mail_inbox.save') }}</button></noscript>

@@ -3,8 +3,9 @@
      and translation, which install, update, switch off and remove; A346 re-reads broken texts. --}}
 @php
     $data = array_filter($extRows, static fn (array $r): bool => $r['ext']->kind === \App\Infrastructure\Extensions\Extension::DATA);
-    $ocrRows = array_filter($data, static fn (array $r): bool => $r['ext']->group !== 'translate');
+    $ocrRows = array_filter($data, static fn (array $r): bool => $r['ext']->group === 'ocr');
     $translateRows = array_filter($data, static fn (array $r): bool => $r['ext']->group === 'translate');
+    $speechRows = array_filter($data, static fn (array $r): bool => $r['ext']->group === 'speech');
     $modules = array_filter($extRows, static fn (array $r): bool => $r['ext']->kind === \App\Infrastructure\Extensions\Extension::MODULE);
 @endphp
 @if (session('error'))
@@ -33,6 +34,18 @@
         <p class="card-text">{{ __('extensions.translate_intro') }}</p>
         <ul class="pick-list">
             @foreach ($translateRows as $row)
+                @include('settings._extension_row')
+            @endforeach
+        </ul>
+    </x-fold-card>
+@endif
+
+@if ($speechRows !== [])
+    {{-- Point 64: voice notes – Whisper in the browser; the runtime comes along (hidden row). --}}
+    <x-fold-card fold="extensions.speech" :title="__('extensions.speech_title')" icon="microphone" folded>
+        <p class="card-text">{{ __('extensions.speech_intro') }}</p>
+        <ul class="pick-list">
+            @foreach ($speechRows as $row)
                 @include('settings._extension_row')
             @endforeach
         </ul>

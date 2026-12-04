@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Documents\Document;
 use App\Domain\Mail\Mailbox;
 use App\Domain\Mail\MailboxError;
+use App\Domain\Mail\MailContacts;
 use App\Domain\Mail\MailFetch;
 use App\Domain\Mail\MailInbox;
 use App\Domain\Mail\MailMessage;
@@ -146,7 +147,7 @@ it('files the attachments of allowed senders, rejects the others and never store
 
     expect($answer->json('documents'))->toBe(2)
         ->and($answer->json('rejected'))->toBe(1)
-        ->and($box->moved)->toBe([1 => 'Verarbeitet', 2 => 'Abgelehnt', 3 => 'Verarbeitet', 4 => 'Verarbeitet']);
+        ->and($box->moved)->toBe([1 => 'Verarbeitet', 2 => 'deleted', 3 => 'Verarbeitet', 4 => 'Verarbeitet']);
     $documents = Document::query()->withoutGlobalScope(OrgScope::class)->where('source', 'mail')->orderBy('title')->get();
     expect($documents->pluck('title')->all())->toBe(['Kurze Info', 'Rechnung März'])
         ->and($documents->firstWhere('title', 'Rechnung März')?->note)->toContain('Betreff „Rechnung“')->toContain('Nicht übernommen: daten.zip')
@@ -197,7 +198,7 @@ it('lets a whole domain send when the list names it (A125)', function (): void {
     $box->mails = [1 => syntheticMail('buchhaltung@lieferant.example.com', 'Rechnung 7', 'Anbei.', "%PDF-1.4\n%domain\n"), 2 => syntheticMail('x@other.example.com', 'Nein', 'y')];
 
     $this->postJson('/inbox/mail/fetch')->assertOk()->assertJsonPath('documents', 1);
-    expect($box->moved)->toBe([1 => 'Verarbeitet', 2 => 'Abgelehnt']);
+    expect($box->moved)->toBe([1 => 'Verarbeitet', 2 => 'deleted']);
 });
 
 it('answers allowed senders with what arrived – never rejected or automatic mails (A126)', function (): void {
@@ -217,7 +218,10 @@ it('answers allowed senders with what arrived – never rejected or automatic ma
 
     $this->postJson('/inbox/mail/fetch')->assertOk();
 
-    expect($sent)->toHaveCount(2)
+    $rejected = array_values(array_filter($sent, static fn (array $m): bool => $m['to'] === 'fremd@example.com'));
+    $sent = array_values(array_filter($sent, static fn (array $m): bool => $m['to'] !== 'fremd@example.com'));
+    expect($rejected)->toHaveCount(1) // point 66: the stranger gets the rejection, not the A126 answer
+        ->and($sent)->toHaveCount(2)
         ->and($sent[0]['to'])->toBe('partner@example.com')
         ->and($sent[0]['subject'])->toBe('Re: Beleg')
         ->and($sent[0]['in_reply_to'])->toBe('<a1@example.com>')
@@ -227,14 +231,14 @@ it('answers allowed senders with what arrived – never rejected or automatic ma
     MailReply::$send = null;
 });
 
-it('deletes taken mails when set, but keeps rejected ones in "Abgelehnt" (A127)', function (): void {
+it('deletes taken mails when set – and those of senders not allowed (A127, point 66)', function (): void {
     $owner = Membership::factory()->owner()->create();
     $box = mailSetup($owner, ['after_fetch' => 'delete']);
     $box->mails = [1 => syntheticMail('partner@example.com', 'Beleg', 'Anbei.', "%PDF-1.4\n%delete\n"), 2 => syntheticMail('fremd@example.com', 'x', 'y')];
 
     $this->postJson('/inbox/mail/fetch')->assertOk();
 
-    expect($box->moved)->toBe([1 => 'deleted', 2 => 'Abgelehnt']);
+    expect($box->moved)->toBe([1 => 'deleted', 2 => 'deleted']);
 });
 
 it('hands due mailboxes to a net job by cron, which fetches as the person who set it up (A128)', function (): void {
@@ -266,4 +270,80 @@ it('names the writer of the mail as Absender of its PDF – the original one whe
     $sender = fn (string $title): ?string => app(PropertyValues::class)->get(Document::query()->withoutGlobalScope(OrgScope::class)->where('title', $title)->firstOrFail(), 'sender')?->value_text;
     expect($sender('Zahlungserinnerung'))->toBe('Max Mustermann')
         ->and($sender('WG: Mahnung'))->toBe('Musterfirma GmbH');
+});
+
+it('reads the contacts – "Name <address>" or the bare address, each once (point 65)', function (): void {
+    expect(MailContacts::parse("Max Mustermann <Max@Example.com>\n\"Buchhaltung\" <buchhaltung@example.com>\nerika@example.com\nkaputt\nmax@example.com"))->toBe([
+        ['name' => 'Max Mustermann', 'address' => 'max@example.com'],
+        ['name' => 'Buchhaltung', 'address' => 'buchhaltung@example.com'],
+        ['name' => '', 'address' => 'erika@example.com'],
+    ])->and(MailContacts::normalize("erika@example.com\n Max <max@example.com> "))->toBe("erika@example.com\nMax <max@example.com>");
+});
+
+it('fills in the text under a sent e-mail – without an address for answers its sentence goes (A149)', function (): void {
+    $inbox = new MailInbox(['username' => 'belege@example.com']);
+
+    expect($inbox->footer('ich@example.com'))->toBe('Dies ist eine automatisch versendete E-Mail. Bitte antworten Sie an ich@example.com. E-Mails an belege@example.com werden gelöscht, ohne gelesen zu werden.')
+        ->and($inbox->footer(null))->toBe('Dies ist eine automatisch versendete E-Mail. E-Mails an belege@example.com werden gelöscht, ohne gelesen zu werden.')
+        ->and($inbox->replyTo('Ich@Example.com'))->toBe('ich@example.com');
+    $inbox->reply_to = 'antwort@example.com';
+    expect($inbox->replyTo('ich@example.com'))->toBe('antwort@example.com');
+});
+
+it('sends picked documents to contacts – one as its file, several as one ZIP, answers to the own address (point 65)', function (): void {
+    $owner = Membership::factory()->owner()->create();
+    $box = mailSetup($owner, ['smtp_host' => 'smtp.example.com', 'contacts' => "Steuerbüro Muster <stb@example.com>\nerika@example.com", 'senders' => 'partner@example.com']);
+    $box->mails = [
+        1 => syntheticMail('partner@example.com', 'Erste', 'a', "%PDF-1.4\n%send one\n"),
+        2 => syntheticMail('partner@example.com', 'Zweite', 'b', "%PDF-1.4\n%send two\n"),
+    ];
+    $this->postJson('/inbox/mail/fetch')->assertOk();
+    $ids = Document::query()->withoutGlobalScope(OrgScope::class)->where('source', 'mail')->pluck('id')->all();
+    $sent = [];
+    MailReply::$send = static function (MailInbox $inbox, array $message) use (&$sent): void {
+        $sent[] = $message + ['zip' => isset($message['attachments'][0]) && is_file($message['attachments'][0]['path']) ? (string) file_get_contents($message['attachments'][0]['path'], false, null, 0, 2) : ''];
+    };
+
+    $this->postJson('/mail/documents', ['ids' => [$ids[0]], 'to' => ['stb@example.com']])->assertOk()->assertJsonPath('message', 'Gesendet an Steuerbüro Muster.');
+    $this->postJson('/mail/documents', ['ids' => $ids, 'to' => ['stb@example.com', 'erika@example.com'], 'subject' => 'Belege', 'text' => 'Hier die beiden.'])->assertOk();
+    $this->postJson('/mail/documents', ['ids' => $ids, 'to' => ['fremd@example.com']])->assertStatus(422);
+
+    expect($sent)->toHaveCount(2)
+        ->and($sent[0]['to'])->toBe(['Steuerbüro Muster <stb@example.com>'])
+        ->and($sent[0]['reply_to'])->toBe($owner->user->email)
+        ->and($sent[0]['auto'])->toBeFalse()
+        ->and($sent[0]['attachments'][0]['name'])->toEndWith('.pdf')
+        ->and($sent[0]['text'])->toContain('Bitte antworten Sie an '.$owner->user->email)
+        ->and($sent[1]['attachments'][0]['name'])->toBe('Dokumente.zip')
+        ->and($sent[1]['zip'])->toBe('PK')
+        ->and($sent[1]['text'])->toStartWith('Hier die beiden.');
+});
+
+it('answers a stranger once a day and deletes the mail – never a forged or automatic one (point 66, A148)', function (): void {
+    $owner = Membership::factory()->owner()->create();
+    $box = mailSetup($owner, ['smtp_host' => 'smtp.example.com']);
+    $sent = [];
+    MailReply::$send = static function (MailInbox $inbox, array $message) use (&$sent): void {
+        $sent[] = $message;
+    };
+    $box->mails = [
+        1 => syntheticMail('fremd@example.com', 'Hallo', 'x'),
+        2 => syntheticMail('fremd@example.com', 'Nochmal', 'y'),
+        3 => syntheticMail('robot@example.com', 'Auto', 'z', null, "Auto-Submitted: auto-generated\r\n"),
+        4 => syntheticMail('falsch@example.com', 'Fake', 'f', null, "Authentication-Results: mx.example.com; spf=fail smtp.mailfrom=example.com\r\n"),
+    ];
+
+    $this->postJson('/inbox/mail/fetch')->assertOk();
+
+    expect($sent)->toHaveCount(1)
+        ->and($sent[0]['to'])->toBe('fremd@example.com')
+        ->and($sent[0]['text'])->toContain('belege@example.com')->toContain('Ελληνικά')
+        ->and($sent[0]['html'])->toContain('belege@example.com')
+        ->and($box->moved)->toBe([1 => 'deleted', 2 => 'deleted', 3 => 'deleted', 4 => 'deleted']);
+
+    // Switched off: no answer, and the e-mail stays in "Abgelehnt" to be checked.
+    $box = mailSetup($owner, ['smtp_host' => 'smtp.example.com', 'reject_reply' => 0]);
+    $box->mails = [1 => syntheticMail('neu@example.com', 'Hallo', 'x')];
+    $this->postJson('/inbox/mail/fetch')->assertOk();
+    expect($sent)->toHaveCount(1)->and($box->moved)->toBe([1 => 'Abgelehnt']);
 });

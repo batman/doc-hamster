@@ -25,6 +25,13 @@
 .nav-list + .nav-list { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--border); }
 /* Menu entries (.nav-item, .menu-item) are the Listeneintrag building block: base and states in lists.css (point 163). */
 .nav-logout { margin-top: auto; }
+/* Point 64: Sprachnotiz – the microphone sits right above Abmelden; red and pulsing while it listens, turning while it writes. */
+.nav-voice { margin-top: auto; }
+.nav-voice + .nav-logout { margin-top: 0; }
+.nav-voice[data-state="recording"] { color: var(--error); }
+.nav-voice[data-state="recording"] > .icon { animation: voice-pulse 1s ease-in-out infinite; }
+.nav-voice[data-state="working"] > .icon { animation: spin 1s linear infinite; }
+@keyframes voice-pulse { 50% { opacity: .35; } }
 /* The menu's "verkleinern" arrow: a control button (PO 2026-11-16), here only its place. */
 .nav-collapse { align-self: flex-end; margin: .25rem 0 0; }
 .nav-backdrop { display: none; }

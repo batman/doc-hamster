@@ -21,6 +21,13 @@
         <p class="card-note">{{ __('account.name_note') }}@if ($user->username !== null) · {{ __('account.username', ['name' => $user->username]) }}@endif</p>
     </section>
 
+    {{-- A144: the own e-mail address – allowed sender of the Mail-Eingang, and where answers to sent e-mails go. --}}
+    <section class="card">
+        <h2 class="card-head"><x-icon name="mail" />{{ __('account.email_title') }}</h2>
+        <x-edit-in-place name="email" :value="(string) $user->email" :action="route('account.email')" :label="__('account.email_label')" :placeholder="__('account.email_placeholder')" maxlength="254" />
+        <p class="card-note">{{ __('account.email_note') }}</p>
+    </section>
+
     <x-fold-card id="account-password" fold="account.password" :title="$hasPassword ? __('account.password_title') : __('account.password_first_title')" icon="lock"
         :folded="! $passwordOpen" :remember="! $passwordOpen">
         <p class="card-text">@if ($forced)<strong>{{ __('account.password_forced') }}</strong> @endif{{ __('account.password_text') }}</p>

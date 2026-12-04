@@ -23,8 +23,9 @@ it('pins every catalogue data pack and keeps modules out of install (173.1, 173.
                 expect($ext->requires)->not->toBeEmpty();
             }
             foreach ($ext->files as $file) {
-                // Only the two fixed sources: tessdata_fast 4.1.0 (OCR) and Mozilla's attachments CDN (translation, 172).
-                expect($file['url'])->toMatch('#^https://(github\.com/tesseract-ocr/tessdata_fast/raw/4\.1\.0/|firefox-settings-attachments\.cdn\.mozilla\.net/)#')
+                // Only fixed sources: tessdata_fast 4.1.0 (OCR), Mozilla's attachments CDN (translation, 172), Whisper base
+                // at a pinned revision and the pinned ONNX Runtime build (speech, point 64).
+                expect($file['url'])->toMatch('#^https://(github\.com/tesseract-ocr/tessdata_fast/raw/4\.1\.0/|firefox-settings-attachments\.cdn\.mozilla\.net/|huggingface\.co/onnx-community/whisper-base/resolve/[0-9a-f]{40}/|cdn\.jsdelivr\.net/npm/(onnxruntime-web@1\.31\.0-dev\.20260914-8d85527a0|@huggingface/transformers@4\.3\.1)/dist/)#')
                     ->and($file['sha256'])->toMatch('/^[0-9a-f]{64}$/');
             }
         } else {

@@ -13,6 +13,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 
 /**
@@ -51,6 +52,24 @@ final class AccountController
         $user->forceFill(['display_name' => $name])->save();
 
         return $request->expectsJson() ? response()->json(['ok' => true, 'value' => $name]) : redirect()->route('account.show');
+    }
+
+    /**
+     * A144: the person's own e-mail address – click to edit, saves at once, empty removes it. The Mail-Eingang always
+     * lets the people here send (F27 a), and a sent e-mail is answered to it ("Antworten gehen an", A147).
+     */
+    public function email(Request $request): JsonResponse|RedirectResponse
+    {
+        $user = self::user($request);
+        if (! $request->has('email')) {
+            $request->merge(['email' => $request->input('value')]);
+        }
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
+        $data = $request->validate(['email' => ['nullable', 'string', 'max:254', 'email', Rule::unique('users', 'email')->ignore($user->id)]]);
+        $email = ($data['email'] ?? '') !== '' ? (string) $data['email'] : null;
+        $user->forceFill(['email' => $email])->save();
+
+        return $request->expectsJson() ? response()->json(['ok' => true, 'value' => $email ?? '']) : redirect()->route('account.show');
     }
 
     /**

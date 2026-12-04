@@ -24,7 +24,8 @@ use Throwable;
 /**
  * Point 48: fetches the Mail-Eingang once – on the button in the Posteingang (A118), when the Posteingang opens (A124)
  * and by cron every few minutes (A128). One fetch per organisation at a time (a lock). Each mail of INBOX, oldest first:
- * - not from an allowed sender (F27 a: the people here plus the list), or forged (A120) → folder "Abgelehnt", Logbuch;
+ * - not from an allowed sender (F27 a: the people here plus the list) → answered and deleted (point 66), Logbuch;
+ * - forged (A120) → folder "Abgelehnt", Logbuch;
  * - else it becomes documents in the Posteingang (source "E-Mail") as the settings say – the attachments, the mail as
  *   PDF, or both – and goes into the folder "Verarbeitet". PDF, JPEG and PNG up to 20 MB; other files are named in the
  *   note. A file that is here already is not stored twice.
@@ -249,9 +250,17 @@ final class MailFetch
             return ['documents' => 0, 'rejected' => true];
         }
         if ($outcome['status'] === 'rejected') {
-            LogEntry::write('general', 'warning', (string) __('mail_inbox.log.rejected.'.$outcome['reason'], ['from' => $mail->from !== '' ? $mail->from : '?', 'subject' => Str::limit($mail->subject, 120)]),
+            // Point 66: a sender who is not allowed gets the answer (A148 rules) and the e-mail is deleted, unread. A
+            // forged one, or one nobody here could own, stays in "Abgelehnt" to be checked.
+            $unknown = $outcome['reason'] === 'sender' && $inbox->reject_reply;
+            LogEntry::write('general', 'warning', (string) __('mail_inbox.log.rejected.'.($unknown ? 'deleted' : $outcome['reason']), ['from' => $mail->from !== '' ? $mail->from : '?', 'subject' => Str::limit($mail->subject, 120)]),
                 'mail.rejected', $inbox->org_id, $inbox->user_id);
-            $mailbox->move($uid, self::REJECTED);
+            if ($unknown) {
+                MailReject::after($mail, $inbox);
+                $mailbox->delete($uid);
+            } else {
+                $mailbox->move($uid, self::REJECTED);
+            }
 
             return ['documents' => 0, 'rejected' => true];
         }

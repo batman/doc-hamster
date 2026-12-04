@@ -62,6 +62,9 @@ return [
     ],
     // Point 172: translation packs (group "translate").
     'translate_title' => 'Übersetzung',
+    // Point 64: voice notes (group "speech").
+    'speech_title' => 'Sprachnotizen',
+    'speech_intro' => 'Mit dem Mikrofon im Menü sprechen Sie Text in das Feld, in dem der Cursor steht. Die Sprache wird im Browser erkannt (Whisper von OpenAI, Apache-2.0) – sie verlässt Ihren Rechner nicht, der Server rechnet nicht mit. Beim ersten Mal lädt der Browser die Sprachdaten (gut 100 MB) einmal herunter.',
     'translate_intro' => 'Übersetzt den erkannten Text eines Dokuments – im Browser, mit den Sprachmodellen von Mozilla (Firefox Translations, MPL-2.0). Der Server rechnet dabei nicht mit.',
     'translate_name' => 'Übersetzung: :from → :to',
     'translate_text' => 'Sprachmodell von Mozilla, läuft im Browser',
@@ -69,6 +72,7 @@ return [
     'translate_languages' => ['de' => 'Deutsch', 'en' => 'Englisch', 'el' => 'Griechisch'],
     'items' => [
         'revolut' => ['name' => 'Revolut Business', 'text' => 'Buchungen direkt von Revolut Business abholen'],
+        'speech-whisper-base' => ['name' => 'Sprachnotizen (Whisper)', 'text' => 'Spracherkennung für das Mikrofon oben im Menü – läuft im Browser, versteht Deutsch, Englisch, Griechisch und viele andere Sprachen'],
     ],
     // A345: the language choice of "Text neu erkennen" in a document.
     'redo_languages' => 'Sprache',

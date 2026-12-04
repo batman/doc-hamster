@@ -11,6 +11,17 @@ return [
         'collapse' => 'Menü verkleinern',
         'expand' => 'Menü vergrößern',
     ],
+    // Point 64: the microphone in the main menu.
+    'voice' => [
+        'idle' => 'Sprachnotiz',
+        'recording' => 'Hört zu … zum Beenden drücken',
+        'working' => 'Schreibt den Text …',
+        'loading' => 'Die Spracherkennung startet. Beim ersten Mal lädt der Browser sie einmal (etwa 80 MB).',
+        'no_field' => 'Bitte zuerst in ein Textfeld klicken.',
+        'denied' => 'Das Mikrofon ist im Browser nicht erlaubt.',
+        'nothing' => 'Nichts verstanden.',
+        'failed' => 'Die Spracherkennung hat nicht geklappt.',
+    ],
     'more' => 'Mehr',
     'copy' => 'Kopieren',
     'copied' => 'Kopiert.',

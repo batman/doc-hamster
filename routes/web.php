@@ -39,6 +39,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MailInboxController;
+use App\Http\Controllers\MailSendController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\ModuleController;
 use App\Http\Controllers\NoteColumnController;
@@ -60,6 +61,7 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\ShareController;
 use App\Http\Controllers\ShareTargetController;
+use App\Http\Controllers\SpeechController;
 use App\Http\Controllers\SpeedController;
 use App\Http\Controllers\TagController;
 use App\Http\Controllers\TextDocumentController;
@@ -148,6 +150,8 @@ Route::middleware(['auth', 'org'])->group(function (): void {
     // Point 237: a folder branch or the picked documents as one streamed ZIP.
     Route::get('zip/folders/{id}', [DocumentZipController::class, 'folder'])->middleware('throttle:20,1')->name('folders.zip');
     Route::post('zip/documents', [DocumentZipController::class, 'picked'])->middleware('throttle:20,1')->name('documents.zip');
+    // Point 65: the picked documents by e-mail to contacts of the Mail-Eingang.
+    Route::post('mail/documents', [MailSendController::class, 'send'])->middleware(['can:exports.create', 'throttle:10,1'])->name('documents.mail');
     Route::get('files/{id}/thumb', [DocumentFileController::class, 'thumb'])->name('documents.thumb');
     Route::get('tags.css', [TagController::class, 'css'])->name('tags.css');
     // Einstellungen → Log (point 115, A229-A234): all logbooks, one entry per logbook, export, reset; browser errors.
@@ -185,6 +189,9 @@ Route::middleware(['auth', 'org'])->group(function (): void {
     Route::get('ocr/lang/{code}.traineddata', [OcrBrowserController::class, 'lang'])->where('code', '[a-z_]{3,10}')->name('ocr.lang');
     Route::post('ocr/{id}', [OcrBrowserController::class, 'store'])->name('ocr.store');
     // 172.1: runtime and model files of the installed translation packs for the browser (catalogue names only).
+    // Point 64: the speech packs for the browser (Whisper model; engine: transformers.js, ONNX Runtime).
+    Route::get('speech/models/{model}/{path}', [SpeechController::class, 'model'])->where(['model' => '[a-z0-9-]+', 'path' => '(onnx/)?[A-Za-z0-9._-]+'])->name('speech.model');
+    Route::get('speech/engine/{file}', [SpeechController::class, 'engine'])->where('file', '[A-Za-z0-9._-]+')->name('speech.engine');
     Route::get('translate/files/{key}/{name}', [TranslationController::class, 'file'])->where(['key' => '[a-z0-9-]+', 'name' => '[A-Za-z0-9._-]+'])->name('translate.file');
     Route::post('ocr-engine', [OcrStatusController::class, 'engineError'])->name('ocr.engine');
     Route::post('ocr-log', [OcrStatusController::class, 'log'])->name('ocr.log');
@@ -225,6 +232,7 @@ Route::middleware(['auth', 'org'])->group(function (): void {
     Route::prefix('settings/account')->group(function (): void {
         Route::get('/', [AccountController::class, 'show'])->name('account.show');
         Route::post('name', [AccountController::class, 'name'])->name('account.name');
+        Route::post('email', [AccountController::class, 'email'])->name('account.email');
         // The redirect target after a sign-in with a one-time password (point 222.4).
         Route::get('password', [AccountController::class, 'password'])->name('account.password');
         Route::post('password', [AccountController::class, 'updatePassword'])->middleware('throttle:10,1')->name('account.password.update');

@@ -34,6 +34,10 @@ use Illuminate\Support\Carbon;
  * @property int $smtp_port
  * @property string $smtp_security ssl|starttls|none
  * @property string $after_fetch move|delete (A127: what happens to a taken mail in the mailbox)
+ * @property string|null $contacts point 65: "Name <address>" per line – who documents may be sent to
+ * @property string|null $reply_to A147: where answers to sent e-mails go (empty: the sending person's own address)
+ * @property string|null $footer_text A149: the text under every sent e-mail ({Antworten an}, {Postfach} filled in)
+ * @property bool $reject_reply point 66: a rejected sender gets an answer (and the e-mail is deleted)
  * @property Carbon|null $last_fetch_at
  * @property Carbon|null $last_success_at
  * @property string|null $last_error
@@ -55,7 +59,12 @@ final class MailInbox extends Model
     public const int AUTO_MINUTES = 5;
 
     protected $fillable = ['org_id', 'user_id', 'enabled', 'host', 'port', 'security', 'username', 'password', 'with_attachments',
-        'without_attachments', 'senders', 'reply_enabled', 'reply_text', 'smtp_host', 'smtp_port', 'smtp_security', 'after_fetch', 'last_fetch_at', 'last_success_at', 'last_error'];
+        'without_attachments', 'senders', 'reply_enabled', 'reply_text', 'smtp_host', 'smtp_port', 'smtp_security', 'after_fetch', 'contacts', 'reply_to', 'footer_text', 'reject_reply', 'last_fetch_at', 'last_success_at', 'last_error'];
+
+    /** A149: the words docHamster fills in in the text under a sent e-mail. */
+    public const string REPLY_TAG = '{Antworten an}';
+
+    public const string BOX_TAG = '{Postfach}';
 
     protected $hidden = ['password'];
 
@@ -66,6 +75,7 @@ final class MailInbox extends Model
             'enabled' => 'boolean',
             'port' => 'integer',
             'reply_enabled' => 'boolean',
+            'reject_reply' => 'boolean',
             'smtp_port' => 'integer',
             'password' => 'encrypted',
             'last_fetch_at' => 'datetime',
@@ -73,11 +83,35 @@ final class MailInbox extends Model
         ];
     }
 
-    /** This organisation's mailbox (a fresh, unsaved one before it was set up). */
+    /**
+     * This organisation's mailbox (a fresh, unsaved one before it was set up). Read once per request – the layout, the
+     * pick bar and the page all ask (point 65); saving or deleting forgets it.
+     */
     public static function current(): self
     {
-        return self::query()->first() ?? new self(['org_id' => app(CurrentOrg::class)->id(), 'enabled' => false, 'host' => '', 'port' => 993, 'security' => 'ssl', 'username' => '',
-            'with_attachments' => 'attachments', 'without_attachments' => 'mail', 'reply_enabled' => false, 'smtp_host' => '', 'smtp_port' => 465, 'smtp_security' => 'ssl', 'after_fetch' => 'move']);
+        $request = request();
+        $key = 'mail-inbox.'.app(CurrentOrg::class)->id();
+        $inbox = $request->attributes->get($key);
+        if (! $inbox instanceof self) {
+            $inbox = self::query()->first() ?? new self(['org_id' => app(CurrentOrg::class)->id(), 'enabled' => false, 'host' => '', 'port' => 993, 'security' => 'ssl', 'username' => '',
+                'with_attachments' => 'attachments', 'without_attachments' => 'mail', 'reply_enabled' => false, 'smtp_host' => '', 'smtp_port' => 465, 'smtp_security' => 'ssl', 'after_fetch' => 'move', 'reject_reply' => true]);
+            $request->attributes->set($key, $inbox);
+        }
+
+        return $inbox;
+    }
+
+    protected static function booted(): void
+    {
+        $forget = static fn (self $inbox) => request()->attributes->remove('mail-inbox.'.$inbox->org_id);
+        self::saved($forget);
+        self::deleted($forget);
+    }
+
+    /** Point 65: whether this org can mail documents (the layout and the pick bar). */
+    public static function canSend(): bool
+    {
+        return self::current()->sendReady();
     }
 
     public function ready(): bool
@@ -89,6 +123,48 @@ final class MailInbox extends Model
     public function replyReady(): bool
     {
         return $this->ready() && $this->reply_enabled && $this->smtp_host !== '' && $this->replyFrom() !== null;
+    }
+
+    /** Point 65: e-mails can go out – the outgoing server, user and password are there, and the user is an address. */
+    public function sendReady(): bool
+    {
+        return $this->exists && $this->smtp_host !== '' && $this->username !== '' && (string) $this->password !== '' && $this->replyFrom() !== null;
+    }
+
+    /** Point 66: a rejected sender is answered – switched on and e-mails can go out. */
+    public function rejectReady(): bool
+    {
+        return $this->ready() && $this->reject_reply && $this->sendReady();
+    }
+
+    /** @return list<array{name: string, address: string}> */
+    public function contactList(): array
+    {
+        return MailContacts::parse((string) $this->contacts);
+    }
+
+    /** A147: where answers go – the address set here, else the own address of the person sending (A144), else none. */
+    public function replyTo(?string $ownAddress): ?string
+    {
+        foreach ([$this->reply_to, $ownAddress] as $address) {
+            $address = mb_strtolower(trim((string) $address));
+            if ($address !== '' && filter_var($address, FILTER_VALIDATE_EMAIL) !== false) {
+                return $address;
+            }
+        }
+
+        return null;
+    }
+
+    /** A149: the text under a sent e-mail, with the addresses filled in; without an address for answers its sentence goes. */
+    public function footer(?string $replyTo): string
+    {
+        $text = trim((string) $this->footer_text) !== '' ? trim((string) $this->footer_text) : (string) __('mail_send.footer_default');
+        if ($replyTo === null) {
+            $text = trim((string) preg_replace('/[^.!?\n]*'.preg_quote(self::REPLY_TAG, '/').'[^.!?\n]*[.!?]?/u', '', $text));
+        }
+
+        return str_replace([self::REPLY_TAG, self::BOX_TAG], [(string) $replyTo, (string) $this->replyFrom()], $text);
     }
 
     /** The address the answer comes from: the mailbox user, when it is an address. */

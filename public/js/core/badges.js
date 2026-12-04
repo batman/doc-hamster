@@ -20,6 +20,23 @@
             side.querySelector('[data-badge-any]').hidden = Object.values(counts).every(count => !count);
         };
         let lastStamp = null;
+        let mailBusy = false;
+        const fetchMail = () => {
+            if (mailBusy || !side.dataset.mailFetch) return;
+            mailBusy = true;
+            const body = new FormData();
+            body.set('auto', '1');
+            fetch(side.dataset.mailFetch, { method: 'POST', body, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' } })
+                .then(response => response.json().catch(() => ({})).then(data => {
+                    if (response.ok && (data.documents ?? 0) > 0) {
+                        window.DocHamster?.toast?.(data.message);
+                        window.DocHamster?.emit('data:changed', document);
+                        poll();
+                    }
+                }))
+                .catch(() => { /* offline: the next poll tries again */ })
+                .finally(() => { mailBusy = false; });
+        };
         const poll = () => {
             if (document.hidden) {
                 return;
@@ -32,6 +49,8 @@
                         window.DocHamster?.emit('data:changed', document);
                     }
                     lastStamp = stamp ?? lastStamp;
+                    // A143: no cron – the Mail-Eingang is due, so this page fetches it quietly (the server checks again).
+                    if (response.headers.get('X-DocHamster-Mail-Due') === '1') fetchMail();
                     return response.ok ? response.json() : null;
                 })
                 .then(counts => counts && show(counts))

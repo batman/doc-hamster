@@ -15,7 +15,8 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'docHamster'),
+    // A142: the brand is fixed – never "DocHamster" from an old .env (APP_NAME is no longer read here).
+    'name' => 'docHamster',
 
     /*
     |--------------------------------------------------------------------------

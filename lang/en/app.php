@@ -11,6 +11,17 @@ return [
         'collapse' => 'Shrink menu',
         'expand' => 'Widen menu',
     ],
+    // Point 64: the microphone in the main menu.
+    'voice' => [
+        'idle' => 'Voice note',
+        'recording' => 'Listening … press to stop',
+        'working' => 'Writing the text …',
+        'loading' => 'Speech recognition is starting. The first time the browser loads it once (about 80 MB).',
+        'no_field' => 'Please click into a text field first.',
+        'denied' => 'The browser does not allow the microphone.',
+        'nothing' => 'Nothing understood.',
+        'failed' => 'Speech recognition did not work.',
+    ],
     'more' => 'More',
     'copy' => 'Copy',
     'copied' => 'Copied.',
