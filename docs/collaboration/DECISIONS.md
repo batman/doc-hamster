@@ -409,3 +409,8 @@ Short entries for product decisions that were taken while building and were not 
 - **Status:** decided and built
 - **Decision:** a microphone entry in the main menu writes spoken text into the text field that had the cursor, as if typed. Recognition is Whisper "base" (Apache-2.0) on transformers.js and ONNX Runtime Web, running **in the browser**; the model and the engine (transformers.js and ONNX Runtime too, not in the repo) are data packs (Software → Datenpakete, pinned by sha256), served only by our own server. It stops on a second press or after a short silence; Whisper hears the language itself. Without the packs the microphone is not shown.
 - **Reason:** no server install and no cloud (D-019, D-048); the same way as the OCR in the browser.
+
+### D-052 · One outgoing server unless told otherwise, and a bilingual footer — Owner: PO (A150, A151, 2026-12-04)
+- **Status:** decided and built
+- **Decision:** an empty "Postausgangs-Server" means the mailbox's own server (with Plesk and most providers they are the same); the field is only for providers with a separate one. The text under every sent e-mail is one sentence per line, German first and then the same in English; the answer line goes when there is no address for answers.
+- **Reason:** the PO set up the mailbox once and did not see why the server had to be entered twice; recipients abroad read the English part.

@@ -114,6 +114,12 @@ final class MailInbox extends Model
         return self::current()->sendReady();
     }
 
+    /** A150: the outgoing server – the one entered, else the mailbox's own server (with Plesk & Co. it is the same). */
+    public function outgoingHost(): string
+    {
+        return $this->smtp_host !== '' ? $this->smtp_host : $this->host;
+    }
+
     public function ready(): bool
     {
         return $this->exists && $this->enabled && $this->host !== '' && $this->username !== '' && (string) $this->password !== '';
@@ -122,13 +128,13 @@ final class MailInbox extends Model
     /** A126: the answer goes out – switched on, outgoing server set, and the mailbox user is an address to send from. */
     public function replyReady(): bool
     {
-        return $this->ready() && $this->reply_enabled && $this->smtp_host !== '' && $this->replyFrom() !== null;
+        return $this->ready() && $this->reply_enabled && $this->outgoingHost() !== '' && $this->replyFrom() !== null;
     }
 
     /** Point 65: e-mails can go out – the outgoing server, user and password are there, and the user is an address. */
     public function sendReady(): bool
     {
-        return $this->exists && $this->smtp_host !== '' && $this->username !== '' && (string) $this->password !== '' && $this->replyFrom() !== null;
+        return $this->exists && $this->outgoingHost() !== '' && $this->username !== '' && (string) $this->password !== '' && $this->replyFrom() !== null;
     }
 
     /** Point 66: a rejected sender is answered – switched on and e-mails can go out. */
@@ -161,7 +167,18 @@ final class MailInbox extends Model
     {
         $text = trim((string) $this->footer_text) !== '' ? trim((string) $this->footer_text) : (string) __('mail_send.footer_default');
         if ($replyTo === null) {
-            $text = trim((string) preg_replace('/[^.!?\n]*'.preg_quote(self::REPLY_TAG, '/').'[^.!?\n]*[.!?]?/u', '', $text));
+            // Without an address to answer to, the sentence naming it goes; a line left empty by that goes too (A151).
+            $lines = [];
+            foreach (explode("\n", $text) as $line) {
+                if (str_contains($line, self::REPLY_TAG)) {
+                    $line = trim((string) preg_replace('/[^.!?\n]*'.preg_quote(self::REPLY_TAG, '/').'[^.!?\n]*[.!?]?/u', '', $line));
+                    if ($line === '') {
+                        continue;
+                    }
+                }
+                $lines[] = $line;
+            }
+            $text = trim(implode("\n", $lines));
         }
 
         return str_replace([self::REPLY_TAG, self::BOX_TAG], [(string) $replyTo, (string) $this->replyFrom()], $text);

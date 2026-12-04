@@ -83,7 +83,7 @@ final class MailInboxController
             'contacts' => MailContacts::normalize((string) ($data['contacts'] ?? '')) ?: null,
             'reply_to' => mb_strtolower(trim((string) ($data['reply_to'] ?? ''))) ?: null,
             // A149: the default stays the default (null) until somebody writes another text.
-            'footer_text' => ($footer = trim((string) ($data['footer_text'] ?? ''))) !== '' && $footer !== __('mail_send.footer_default') ? $footer : null,
+            'footer_text' => ($footer = trim(str_replace("\r\n", "\n", (string) ($data['footer_text'] ?? '')))) !== '' && $footer !== __('mail_send.footer_default') ? $footer : null,
         ]);
         if (($data['password'] ?? '') !== '') {
             $inbox->password = (string) $data['password'];

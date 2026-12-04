@@ -24,7 +24,15 @@ return [
     'not_ready' => 'E-mails cannot be sent yet – the outgoing server is missing under Settings → E-mail.',
     'unknown_contact' => ':address is not in the contacts.',
     'links_intro' => 'The files are too big for an e-mail. They can be downloaded here for :days days:',
-    'footer_default' => 'This e-mail was sent automatically. Please answer to {Antworten an}. E-mails to {Postfach} are deleted without being read.',
+    // A151: the same bilingual text as in German – German first, then English.
+    'footer_default' => "Dies ist eine automatisch versendete E-Mail.\n"
+        ."Bitte schreiben Sie nicht an die Absenderadresse {Postfach}. E-Mails dorthin werden automatisch gelöscht, ohne gelesen zu werden.\n"
+        ."Wenn Sie einfach auf „Antworten“ klicken, erreicht Ihre Nachricht {Antworten an}.\n"
+        ."Vielen Dank für Ihr Verständnis.\n\n"
+        ."This is an automatically sent e-mail.\n"
+        ."Please do not write to the sender address {Postfach}. E-mails sent there are deleted automatically without being read.\n"
+        .'If you simply click "Reply", your message will reach {Antworten an}.'."\n"
+        .'Thank you for your understanding.',
     'log' => '{1} E-mail sent to :to: :titles|[2,*] E-mail sent to :to (:count documents): :titles',
 
     'card' => 'Sending',

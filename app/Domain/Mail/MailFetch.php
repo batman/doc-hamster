@@ -73,7 +73,7 @@ final class MailFetch
             $count = count($mailbox->inbox());
             $mailbox->close();
             $message = trans_choice('mail_inbox.test_ok', $count, ['count' => $count]);
-            if ($inbox->reply_enabled && $inbox->smtp_host !== '') {
+            if (($inbox->reply_enabled || $inbox->contactList() !== []) && $inbox->outgoingHost() !== '') {
                 if ($inbox->replyFrom() === null) {
                     return [false, __('mail_inbox.test_failed', ['message' => __('mail_inbox.errors.smtp_from')])];
                 }

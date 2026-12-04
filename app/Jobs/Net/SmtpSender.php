@@ -65,7 +65,7 @@ final class SmtpSender
 
     private static function transport(MailInbox $inbox): EsmtpTransport
     {
-        $transport = new EsmtpTransport($inbox->smtp_host, $inbox->smtp_port, $inbox->smtp_security === 'ssl');
+        $transport = new EsmtpTransport($inbox->outgoingHost(), $inbox->smtp_port, $inbox->smtp_security === 'ssl');
         $transport->setRequireTls($inbox->smtp_security === 'starttls');
         $transport->setAutoTls($inbox->smtp_security !== 'none');
         $transport->setUsername($inbox->username);
@@ -81,7 +81,7 @@ final class SmtpSender
             return new MailboxError((string) __('mail_inbox.errors.smtp_login'));
         }
         if (preg_match('/connection|resolve|timed out|refused/i', $text) === 1) {
-            return new MailboxError((string) __('mail_inbox.errors.smtp_connect', ['host' => $inbox->smtp_host, 'port' => $inbox->smtp_port]));
+            return new MailboxError((string) __('mail_inbox.errors.smtp_connect', ['host' => $inbox->outgoingHost(), 'port' => $inbox->smtp_port]));
         }
 
         return new MailboxError((string) __('mail_inbox.errors.smtp', ['message' => mb_substr(trim((string) preg_replace('/\s+/', ' ', $text)), 0, 200)]));

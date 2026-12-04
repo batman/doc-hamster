@@ -155,7 +155,7 @@
                 <p class="card-text">{{ __('mail_send.outgoing_hint') }}</p>
                 <div class="field">
                     <label for="mail-smtp-host">{{ __('mail_inbox.smtp_host') }}</label>
-                    <input id="mail-smtp-host" name="smtp_host" value="{{ $inbox->smtp_host }}" placeholder="smtp.example.com" autocomplete="off" spellcheck="false">
+                    <input id="mail-smtp-host" name="smtp_host" value="{{ $inbox->smtp_host }}" placeholder="{{ $inbox->host !== '' ? $inbox->host : 'smtp.example.com' }}" autocomplete="off" spellcheck="false">
                     <p class="field-hint">{{ __('mail_inbox.smtp_hint') }}</p>
                 </div>
                 <fieldset>
@@ -191,7 +191,7 @@
                 </div>
                 <div class="field">
                     <label for="mail-footer">{{ __('mail_send.footer') }}</label>
-                    <textarea id="mail-footer" name="footer_text" rows="3">{{ $inbox->footer_text ?? __('mail_send.footer_default') }}</textarea>
+                    <textarea id="mail-footer" name="footer_text" rows="10">{{ $inbox->footer_text ?? __('mail_send.footer_default') }}</textarea>
                     <p class="field-hint">{{ __('mail_send.footer_hint') }}</p>
                 </div>
             </section>

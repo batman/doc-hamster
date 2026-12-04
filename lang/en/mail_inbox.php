@@ -49,7 +49,7 @@ return [
     'reply_known' => 'Was here already:',
     'reply_skipped' => 'Not taken:',
     'smtp_host' => 'Outgoing server (SMTP)',
-    'smtp_hint' => 'Your mail provider names it, e.g. smtp.example.com. User and password are the ones above; the answer comes from the mailbox user.',
+    'smtp_hint' => 'Leave empty: the server above is used – with most providers it is the same. Only if your provider names its own (e.g. smtp.example.com), enter it here. User and password are the ones above; the answer comes from the mailbox user.',
     'test_smtp_ok' => 'Sending works as well.',
     'members' => 'Always allowed: the addresses of the people in docHamster',
     'members_none' => 'Nobody with an e-mail address yet.',

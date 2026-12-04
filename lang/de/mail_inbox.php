@@ -49,7 +49,7 @@ return [
     'reply_known' => 'War schon da:',
     'reply_skipped' => 'Nicht übernommen:',
     'smtp_host' => 'Postausgangs-Server (SMTP)',
-    'smtp_hint' => 'Steht bei Ihrem Mail-Anbieter, z. B. smtp.example.com. Benutzer und Passwort sind die von oben; die Antwort kommt vom Benutzer des Postfachs.',
+    'smtp_hint' => 'Leer lassen: dann gilt der Server von oben – bei den meisten Anbietern ist es derselbe. Nur wenn Ihr Anbieter einen eigenen nennt (z. B. smtp.example.com), hier eintragen. Benutzer und Passwort sind die von oben; die Antwort kommt vom Benutzer des Postfachs.',
     'test_smtp_ok' => 'Der Postausgang klappt auch.',
     'members' => 'Immer erlaubt: die Adressen der Personen in docHamster',
     'members_none' => 'Noch keine Person mit E-Mail-Adresse.',

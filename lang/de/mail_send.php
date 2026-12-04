@@ -24,7 +24,15 @@ return [
     'not_ready' => 'E-Mails können noch nicht gesendet werden – unter Einstellungen → E-Mail fehlt der Postausgang.',
     'unknown_contact' => ':address steht nicht in den Kontakten.',
     'links_intro' => 'Die Dateien sind zu groß für eine E-Mail. Sie lassen sich :days Tage lang hier herunterladen:',
-    'footer_default' => 'Dies ist eine automatisch versendete E-Mail. Bitte antworten Sie an {Antworten an}. E-Mails an {Postfach} werden gelöscht, ohne gelesen zu werden.',
+    // A151: one sentence per line, German first, then the same in English (the default is the same in every language).
+    'footer_default' => "Dies ist eine automatisch versendete E-Mail.\n"
+        ."Bitte schreiben Sie nicht an die Absenderadresse {Postfach}. E-Mails dorthin werden automatisch gelöscht, ohne gelesen zu werden.\n"
+        ."Wenn Sie einfach auf „Antworten“ klicken, erreicht Ihre Nachricht {Antworten an}.\n"
+        ."Vielen Dank für Ihr Verständnis.\n\n"
+        ."This is an automatically sent e-mail.\n"
+        ."Please do not write to the sender address {Postfach}. E-mails sent there are deleted automatically without being read.\n"
+        .'If you simply click "Reply", your message will reach {Antworten an}.'."\n"
+        .'Thank you for your understanding.',
     'log' => '{1} E-Mail an :to gesendet: :titles|[2,*] E-Mail an :to gesendet (:count Dokumente): :titles',
 
     // Einstellungen → E-Mail

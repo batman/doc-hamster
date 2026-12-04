@@ -282,9 +282,18 @@ it('reads the contacts – "Name <address>" or the bare address, each once (poin
 
 it('fills in the text under a sent e-mail – without an address for answers its sentence goes (A149)', function (): void {
     $inbox = new MailInbox(['username' => 'belege@example.com']);
+    $with = $inbox->footer('ich@example.com');
+    $without = $inbox->footer(null);
 
-    expect($inbox->footer('ich@example.com'))->toBe('Dies ist eine automatisch versendete E-Mail. Bitte antworten Sie an ich@example.com. E-Mails an belege@example.com werden gelöscht, ohne gelesen zu werden.')
-        ->and($inbox->footer(null))->toBe('Dies ist eine automatisch versendete E-Mail. E-Mails an belege@example.com werden gelöscht, ohne gelesen zu werden.')
+    // A151: German, then English, one sentence a line; without an answer address its lines go, nothing else.
+    expect($with)->toContain("E-Mail.\nBitte schreiben Sie nicht an die Absenderadresse belege@example.com.")
+        ->and($with)->toContain('erreicht Ihre Nachricht ich@example.com.')
+        ->and($with)->toContain("\n\nThis is an automatically sent e-mail.")
+        ->and(substr_count($with, "\n"))->toBe(8)
+        ->and($without)->not->toContain('{')->not->toContain('Antworten“')->not->toContain('Reply')
+        ->and(substr_count($without, "\n"))->toBe(6);
+    $inbox->footer_text = 'Automatisch. Bitte antworten Sie an {Antworten an}. E-Mails an {Postfach} werden gelöscht.';
+    expect($inbox->footer(null))->toBe('Automatisch. E-Mails an belege@example.com werden gelöscht.')
         ->and($inbox->replyTo('Ich@Example.com'))->toBe('ich@example.com');
     $inbox->reply_to = 'antwort@example.com';
     expect($inbox->replyTo('ich@example.com'))->toBe('antwort@example.com');
@@ -313,7 +322,7 @@ it('sends picked documents to contacts – one as its file, several as one ZIP, 
         ->and($sent[0]['reply_to'])->toBe($owner->user->email)
         ->and($sent[0]['auto'])->toBeFalse()
         ->and($sent[0]['attachments'][0]['name'])->toEndWith('.pdf')
-        ->and($sent[0]['text'])->toContain('Bitte antworten Sie an '.$owner->user->email)
+        ->and($sent[0]['text'])->toContain('erreicht Ihre Nachricht '.$owner->user->email)
         ->and($sent[1]['attachments'][0]['name'])->toBe('Dokumente.zip')
         ->and($sent[1]['zip'])->toBe('PK')
         ->and($sent[1]['text'])->toStartWith('Hier die beiden.');
