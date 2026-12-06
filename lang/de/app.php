@@ -13,7 +13,7 @@ return [
     ],
     // Point 64: the microphone in the main menu.
     // Point 68: the light/dark switch in the main menu.
-    'theme' => ['to_dark' => 'Dunkler Modus', 'to_light' => 'Heller Modus'],
+    'theme' => ['label' => 'Darstellung', 'light' => 'Hell', 'dark' => 'Dunkel'],
     'voice' => [
         'idle' => 'Sprachnotiz',
         'recording' => 'Hört zu … zum Beenden drücken',

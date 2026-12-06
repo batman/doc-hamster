@@ -29,21 +29,22 @@
 .nav-list { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
 .nav-list + .nav-list { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--border); }
 /* Menu entries (.nav-item, .menu-item) are the Listeneintrag building block: base and states in lists.css (point 163). */
-.nav-logout { margin-top: auto; }
+/* Point 71: the last menu list takes the free height, so Sprachnotiz, Abmelden, version and the bottom row always sit at
+   the very bottom (a margin on the entries themselves loses against the Listeneintrag base in lists.css). */
+.sidebar > .nav-list:last-of-type { margin-bottom: auto; }
+.nav-logout { margin: 0; }   /* the form around Abmelden */
 /* Point 64: Sprachnotiz – the microphone sits right above Abmelden; red and pulsing while it listens, turning while it writes. */
-.nav-voice { margin-top: auto; }
-.nav-voice + .nav-logout { margin-top: 0; }
-/* Point 68: Hell / Dunkel, the first of the bottom entries; it shows the mode a click leads to (js/core/theme.js). */
-.nav-theme { margin-top: auto; }
-.nav-theme + :is(.nav-voice, .nav-logout) { margin-top: 0; }
-:root:not([data-theme="dark"]) .nav-theme > :is(.icon:nth-of-type(2), .nav-text:nth-of-type(2)),
-:root[data-theme="dark"] .nav-theme > :is(.icon:nth-of-type(1), .nav-text:nth-of-type(1)) { display: none; }
 .nav-voice[data-state="recording"] { color: var(--error); }
 .nav-voice[data-state="recording"] > .icon { animation: voice-pulse 1s ease-in-out infinite; }
 .nav-voice[data-state="working"] > .icon { animation: spin 1s linear infinite; }
 @keyframes voice-pulse { 50% { opacity: .35; } }
 /* The menu's "verkleinern" arrow: a control button (PO 2026-11-16), here only its place. */
 .nav-collapse { align-self: flex-end; margin: .25rem 0 0; }
+/* Point 70: the bottom row, set apart by a line – Hell/Dunkel as a small Umschalter (js/core/theme.js), the arrow right.
+   The menu is already --surface, so the rail here is a shade darker. */
+.nav-foot { display: flex; align-items: center; gap: .5rem; margin-top: .25rem; padding-top: .5rem; border-top: 1px solid var(--border); }
+.nav-foot > .nav-collapse { margin: 0 0 0 auto; }
+.nav-foot > .switcher { background: color-mix(in srgb, var(--text) 8%, var(--surface)); }
 .nav-backdrop { display: none; }
 .sidebar [data-tooltip]::before, .sidebar [data-tooltip]::after { display: none; }
 
@@ -58,6 +59,9 @@
     :is(html.nav-rail, .shell.nav-rail) .nav-item { justify-content: center; padding: 0; }
     :is(html.nav-rail, .shell.nav-rail) .nav-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     :is(html.nav-rail, .shell.nav-rail) .nav-collapse { align-self: center; }
+    :is(html.nav-rail, .shell.nav-rail) .nav-foot { flex-direction: column; }
+    :is(html.nav-rail, .shell.nav-rail) .nav-foot > .switcher { flex-direction: column; }
+    :is(html.nav-rail, .shell.nav-rail) .nav-foot > .nav-collapse { margin: 0; }
     :is(html.nav-rail, .shell.nav-rail) .nav-collapse .icon { rotate: 180deg; }
     :is(html.nav-rail, .shell.nav-rail) .sidebar [data-tooltip]::before,
     :is(html.nav-rail, .shell.nav-rail) .sidebar [data-tooltip]::after { display: block; }

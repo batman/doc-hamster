@@ -35,7 +35,7 @@ Sticky notes keep their own 20 colours (`.note-*`); they are not app colours.
 
 ## Light and dark (point 68)
 
-`<html data-theme="light|dark">` decides the look; `js/core/theme.js` (first script in `<head>`, so nothing flashes) sets it from the person's choice in this browser, else from the system setting. **Every dark rule hangs on `:root[data-theme="dark"]`** – never `@media (prefers-color-scheme: dark)`. The switch is the main-menu entry `nav-theme` (lists.md). The logo block follows the theme: light block with a line below it in light mode, dark block in dark mode (`--header-bg`, `--header-text`, `--header-line`, layout.css).
+`<html data-theme="light|dark">` decides the look; `js/core/theme.js` (first script in `<head>`, so nothing flashes) sets it from the person's choice in this browser, else from the system setting. **Every dark rule hangs on `:root[data-theme="dark"]`** – never `@media (prefers-color-scheme: dark)`. The switch is the small Umschalter in the menu foot `nav-foot` (listen.md). The logo block follows the theme: light block with a line below it in light mode, dark block in dark mode (`--header-bg`, `--header-text`, `--header-line`, layout.css).
 
 ## Building blocks
 

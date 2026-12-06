@@ -114,9 +114,6 @@
                             <li><a class="nav-item tooltip-right" href="{{ route($entry['route']) }}" data-tooltip="{{ $entry['label'] }}" @if (request()->routeIs('m.'.$entry['module'].'.*')) aria-current="page" @endif><x-icon :name="$entry['icon']" /><span class="nav-text">{{ $entry['label'] }}</span></a></li>
                         @endforeach
                     </ul>
-                    {{-- Point 68: Hell / Dunkel (js/core/theme.js); shows the mode a click leads to. --}}
-                    <button type="button" class="nav-item nav-theme tooltip-right" data-theme-toggle data-to-dark="{{ __('app.theme.to_dark') }}" data-to-light="{{ __('app.theme.to_light') }}"
-                        data-tooltip="{{ __('app.theme.to_dark') }}"><x-icon name="moon" /><x-icon name="sun" /><span class="nav-text">{{ __('app.theme.to_dark') }}</span><span class="nav-text">{{ __('app.theme.to_light') }}</span></button>
                     {{-- Point 64: Sprachnotiz – only once the speech packs are installed (Software → Datenpakete). --}}
                     @if ($speech = \App\Http\Controllers\SpeechController::ready())
                         <button type="button" class="nav-item nav-voice tooltip-right" data-voice data-state="idle" aria-pressed="false"
@@ -151,7 +148,14 @@
                         <progress class="nav-ocr-bar" max="{{ max(1, $ocrOpen['total']) }}" value="{{ $ocrOpen['done'] }}" data-ocr-nav-bar aria-label="{{ __('ocr.nav_title') }}"></progress>
                     </div>
                     <small class="nav-version tooltip-right" data-tooltip="{{ __('app.version', ['version' => config('dochamster.version')]) }}"><span class="nav-text">{{ __('app.version', ['version' => config('dochamster.version')]) }}</span></small>
-                    <button type="button" class="control-button nav-collapse tooltip-right" aria-label="{{ __('app.nav.collapse') }}" data-tooltip="{{ __('app.nav.collapse') }}" data-collapse="{{ __('app.nav.collapse') }}" data-expand="{{ __('app.nav.expand') }}"><x-icon name="chevron-left" /></button>
+                    {{-- Point 70: the bottom row – Hell/Dunkel (js/core/theme.js) and the arrow. --}}
+                    <div class="nav-foot">
+                        <span class="switcher is-small" role="group" aria-label="{{ __('app.theme.label') }}" data-switch-static>
+                            <button type="button" class="tooltip-right" data-theme-set="light" aria-pressed="false" aria-label="{{ __('app.theme.light') }}" data-tooltip="{{ __('app.theme.light') }}"><x-icon name="sun" /></button>
+                            <button type="button" class="tooltip-right" data-theme-set="dark" aria-pressed="false" aria-label="{{ __('app.theme.dark') }}" data-tooltip="{{ __('app.theme.dark') }}"><x-icon name="moon" /></button>
+                        </span>
+                        <button type="button" class="control-button nav-collapse tooltip-right" aria-label="{{ __('app.nav.collapse') }}" data-tooltip="{{ __('app.nav.collapse') }}" data-collapse="{{ __('app.nav.collapse') }}" data-expand="{{ __('app.nav.expand') }}"><x-icon name="chevron-left" /></button>
+                    </div>
                 </nav>
             </aside>
             <div class="nav-backdrop"></div>

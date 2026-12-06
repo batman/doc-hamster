@@ -112,6 +112,9 @@ button .icon, .button .icon { width: 1.25rem; height: 1.25rem; }
 .switcher > [aria-pressed="true"] .icon { color: var(--primary); }
 .switcher > :is(button, a) .pill { font-size: .7rem; }
 .switcher.is-wide { display: flex; width: 100%; }
+/* Point 70: the small Umschalter (icons only, e.g. Hell/Dunkel at the foot of the menu). */
+.switcher.is-small > :is(button, a) { min-height: 28px; padding-inline: .45rem; }
+.switcher.is-small > :is(button, a) .icon { width: 1rem; height: 1rem; }
 .switcher[data-switch-static] { flex: none; max-width: none; }
 .win-tools .switcher > :is(button, a) { min-height: 34px; padding-inline: .7rem; }
 .switcher.is-tight { display: none; }
