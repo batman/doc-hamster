@@ -87,7 +87,7 @@
             <aside class="side" data-badges="{{ route('badges') }}" @can('documents.upload') data-mail-fetch="{{ route('inbox.mail.fetch') }}" @endcan>
                 <header class="site-header">
                     <button type="button" class="nav-toggle" aria-controls="nav" aria-expanded="true" aria-label="{{ __('app.nav.toggle') }}" data-tooltip="{{ __('app.nav.toggle') }}"><x-icon name="menu-2" /><span class="nav-dot" data-badge-any @unless (array_sum($badges) > 0) hidden @endunless></span></button>
-                    <a class="brand" href="{{ route('home') }}"><img src="{{ asset('img/logo.png') }}" alt="{{ config('app.name') }}" width="476" height="186"></a>
+                    <a class="brand" href="{{ route('home') }}"><img src="{{ asset('img/logo.svg') }}" alt="{{ config('app.name') }}" width="608" height="100"></a>
                 </header>
                 <nav id="nav" class="sidebar" aria-label="{{ __('app.nav.label') }}">
                     @can('documents.upload')
@@ -191,7 +191,7 @@
             @endif
         @else
             <aside class="side side-plain">
-                <header class="site-header"><a class="brand" href="{{ url('/') }}"><img src="{{ asset('img/logo.png') }}" alt="{{ config('app.name') }}" width="476" height="186"></a></header>
+                <header class="site-header"><a class="brand" href="{{ url('/') }}"><img src="{{ asset('img/logo.svg') }}" alt="{{ config('app.name') }}" width="608" height="100"></a></header>
             </aside>
         @endauth
         <div class="content">

@@ -20,6 +20,19 @@ Tokens on `:root` in `css/core/base.css`, light and dark follow the system setti
 
 Sticky notes keep their own 20 colours (`.note-*`); they are not app colours.
 
+## Logo (point 67)
+
+**One mark everywhere, only the colours change.** The mark is a document with a folded corner (orange flap) and four lines; the wordmark is "docHamster" ("doc" in the ink colour, "Hamster" orange to brown), Poppins Bold (SIL OFL 1.1) turned into outlines, so no font is loaded. Design by ChatGPT (2026-12-06), unified and drawn as vectors.
+
+| File | Use |
+|------|-----|
+| `public/img/logo.svg` | Mark + wordmark on dark ground (`--secondary`, the menu block); ink white |
+| `public/img/logo-on-light.svg` | The same on light ground; ink near-black, "Hamster" orange to brown |
+| `public/img/logo-mark.svg` | The mark alone, for light ground |
+| `public/favicon.svg`, `favicon.ico`, `img/app-icon-*.png`, `img/apple-touch-icon.png` | The mark in white on the dark rounded square (`#30302e`) |
+
+PNG copies of the two logos (`img/logo.png`, `img/logo-on-light.png`) are for places that cannot show SVG (e-mail). Never redraw a variant by hand: change the mark once and derive every file from it.
+
 ## Building blocks
 
 - **Links** – never underlined, except inside running text (`p`, `.card-text`, hints) – and even there only in rare cases. Lists, heads, menus and tabs never show a link look.
