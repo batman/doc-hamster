@@ -65,7 +65,7 @@ button:hover, .button:hover { box-shadow: var(--shadow); }
    thin frame, 8 px corners; while typing an orange frame with a soft orange ring. One height for every field (PO
    2026-11-16): 40 px – as tall as an Umschalter – with a slim padding; input-small is the same size now. */
 :root { --field-bg: #ffffff; --field-line: #d9d6cc; --field-glow: rgb(255 118 34 / .28); }
-@media (prefers-color-scheme: dark) { :root { --field-bg: #1f1f1d; --field-line: #55534e; } }
+:root[data-theme="dark"] { --field-bg: #1f1f1d; --field-line: #55534e; }
 
 .field { display: grid; gap: .4rem; margin-top: 1rem; max-width: 40rem; }
 .field > label { margin: 0; font-size: .875rem; font-weight: 600; line-height: 1.2; color: var(--primary-ink); }

@@ -1,10 +1,11 @@
 /*
  * DocHamster base styles (P1-3). Plain CSS, no build step (D-004); served
- * from our own origin so the CSP needs no 'unsafe-inline'. Light and dark
- * follow the system setting. Touch targets ≥ 48 px (PLAN §13).
+ * from our own origin so the CSP needs no 'unsafe-inline'. Light and dark:
+ * <html data-theme> set by js/core/theme.js (point 68: the menu switch, else the
+ * system setting); every dark rule hangs on :root[data-theme="dark"]. Touch targets ≥ 48 px (PLAN §13).
  */
 :root {
-    color-scheme: light dark;
+    color-scheme: light;
     /* Brand: primary orange, secondary dark grey (warm, matches the orange). */
     --primary: #ff7622;
     --primary-text: #ffffff;     /* text on --primary, 2.7:1 (below WCAG AA) */
@@ -26,22 +27,21 @@
     --space: 1rem;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --primary-ink: #ff7622;
-        --shadow: 0 2px 6px rgb(0 0 0 / .45), 0 6px 18px rgb(0 0 0 / .35);
-        --tooltip-bg: var(--text);
-        --tooltip-text: var(--bg);
-        --secondary: #1a1a18;
-        --bg: #262624;
-        --surface: #30302e;
-        --text: #f5f4ee;
-        --muted: #b7b5a9;
-        --border: #4a4945;
-        --error: #fc8181;
-        --ok: #68d391;
-        --warning: #f6ad55;
-    }
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --primary-ink: #ff7622;
+    --shadow: 0 2px 6px rgb(0 0 0 / .45), 0 6px 18px rgb(0 0 0 / .35);
+    --tooltip-bg: var(--text);
+    --tooltip-text: var(--bg);
+    --secondary: #1a1a18;
+    --bg: #262624;
+    --surface: #30302e;
+    --text: #f5f4ee;
+    --muted: #b7b5a9;
+    --border: #4a4945;
+    --error: #fc8181;
+    --ok: #68d391;
+    --warning: #f6ad55;
 }
 
 *, *::before, *::after { box-sizing: border-box; }

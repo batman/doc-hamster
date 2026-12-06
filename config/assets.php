@@ -17,7 +17,7 @@ return [
         'modules/palette', 'modules/pages', 'modules/properties', 'modules/ocr-text', 'modules/girocode', 'modules/dnd', 'modules/doc-fullscreen', 'modules/dashboard', 'core/layout-debug',
     ],
     'js' => [
-        'core/bus', 'core/error-report', 'core/menu', 'core/dropdowns', 'core/folder-menu', 'core/card-fold', 'core/button-choice', 'core/expand-plus', 'modules/documents-filter', 'core/sortable', 'core/tabs',
+        'core/theme', 'core/bus', 'core/error-report', 'core/menu', 'core/dropdowns', 'core/folder-menu', 'core/card-fold', 'core/button-choice', 'core/expand-plus', 'modules/documents-filter', 'core/sortable', 'core/tabs',
         'core/tooltips', 'core/dialogs', 'core/window-cache', 'core/windows', 'core/window-rename', 'core/window-search', 'core/window-refresh', 'core/menu-window', 'core/scroll-hint',
         'core/badges', 'core/upload', 'modules/notes', 'modules/tags-search', 'core/toasts', 'core/selection-bar', 'core/ajax-forms',
         'modules/updates-preview-pick', 'core/color-field', 'modules/folder-import', 'core/start',

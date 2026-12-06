@@ -124,9 +124,7 @@
 .note-meta p { margin: 0; opacity: .7; }
 .note-tags { margin: 0 0 .35rem; }
 .note.is-locked .note-content { opacity: .85; }
-@media (prefers-color-scheme: dark) {
-    .note { --note-ink: #1f1e16; }
-}
+:root[data-theme="dark"] .note { --note-ink: #1f1e16; }
 
 /* Package J */
 

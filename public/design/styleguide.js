@@ -188,7 +188,7 @@ const renderSwatches = () => {
   ).join('');
 };
 renderSwatches();
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderSwatches);
+document.addEventListener('theme:change', renderSwatches);   // point 68: the menu switch or the system setting
 
 // Sample links with href="#" must not jump to the top of the sheet.
 document.addEventListener('click', e => { if (e.target.closest('a[href="#"]')) e.preventDefault(); });

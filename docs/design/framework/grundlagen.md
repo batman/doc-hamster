@@ -22,16 +22,20 @@ Sticky notes keep their own 20 colours (`.note-*`); they are not app colours.
 
 ## Logo (point 67)
 
-**One mark everywhere, only the colours change.** The mark is a document with a folded corner (orange flap) and four lines; the wordmark is "docHamster" ("doc" in the ink colour, "Hamster" orange to brown), Poppins Bold (SIL OFL 1.1) turned into outlines, so no font is loaded. Design by ChatGPT (2026-12-06), unified and drawn as vectors.
+**One mark everywhere, only the colours change.** The mark is the app tile: a dark rounded square whose top-right corner is folded over (a lighter orange flap, `#ffa35c`) with an orange "H" (Nunito Black). The wordmark is "docHamster" ("doc" in the ink colour, "Hamster" orange to brown) in Nunito ExtraBold – rounded (SIL OFL 1.1), turned into outlines, so no font is loaded. First design by ChatGPT (2026-12-06), reworked and drawn as vectors.
 
 | File | Use |
 |------|-----|
-| `public/img/logo.svg` | Mark + wordmark on dark ground (`--secondary`, the menu block); ink white |
-| `public/img/logo-on-light.svg` | The same on light ground; ink near-black, "Hamster" orange to brown |
-| `public/img/logo-mark.svg` | The mark alone, for light ground |
-| `public/favicon.svg`, `favicon.ico`, `img/app-icon-*.png`, `img/apple-touch-icon.png` | The mark in white on the dark rounded square (`#30302e`) |
+| `public/img/logo.svg` | Mark + wordmark on dark ground (the dark logo block); tile `#3d3d3a`, ink white |
+| `public/img/logo-on-light.svg` | The same on light ground (the light logo block); tile `#30302e`, ink near-black, "Hamster" orange to brown |
+| `public/img/logo-mark.svg` | The mark alone |
+| `public/favicon.svg`, `favicon.ico`, `img/app-icon-*.png`, `img/apple-touch-icon.png` | The mark; the maskable and the iPhone icon put it on full-bleed `#262624` |
 
-PNG copies of the two logos (`img/logo.png`, `img/logo-on-light.png`) are for places that cannot show SVG (e-mail). Never redraw a variant by hand: change the mark once and derive every file from it.
+`<x-logo />` draws both logos; CSS shows the one for the current theme (point 69). PNG copies of the two logos (`img/logo.png`, `img/logo-on-light.png`) are for places that cannot show SVG (e-mail). Never redraw a variant by hand: change the mark once and derive every file from it. The styleguide page Grundlagen shows the logo and the icons large.
+
+## Light and dark (point 68)
+
+`<html data-theme="light|dark">` decides the look; `js/core/theme.js` (first script in `<head>`, so nothing flashes) sets it from the person's choice in this browser, else from the system setting. **Every dark rule hangs on `:root[data-theme="dark"]`** – never `@media (prefers-color-scheme: dark)`. The switch is the main-menu entry `nav-theme` (lists.md). The logo block follows the theme: light block with a line below it in light mode, dark block in dark mode (`--header-bg`, `--header-text`, `--header-line`, layout.css).
 
 ## Building blocks
 

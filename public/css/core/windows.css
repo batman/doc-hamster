@@ -137,10 +137,8 @@ input.win-title-field {
 .win-tools :is(.icon-button, .dropdown > .icon-button):is([aria-expanded="true"], .is-active) { border-color: transparent; color: var(--primary-ink); }
 .win-tools .switcher.is-actions > :is(button, a) { min-height: 34px; padding-inline: .5rem; }
 @container win (width < 28rem) { .switcher.win-wide-only { display: none; } }
-@media (prefers-color-scheme: dark) {
-    .win-tools :is(.icon-button, .dropdown > .icon-button) { background: var(--surface); }
-    .win-tools :is(.icon-button, .dropdown > .icon-button):hover { background: color-mix(in srgb, var(--text) 10%, var(--surface)); }
-}
+:root[data-theme="dark"] .win-tools :is(.icon-button, .dropdown > .icon-button) { background: var(--surface); }
+:root[data-theme="dark"] .win-tools :is(.icon-button, .dropdown > .icon-button):hover { background: color-mix(in srgb, var(--text) 10%, var(--surface)); }
 .win-body > :first-child { margin-top: 0; }
 
 /* The window head line sits where the column head line sits (padding + 48 px row), so strips line up with both */

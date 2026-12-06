@@ -22,7 +22,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#30302e">
+    <meta name="theme-color" content="#f0eee6">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @auth
         {{-- Point 115: where core/error-report.js sends browser errors (Einstellungen → Log). --}}
@@ -87,7 +87,7 @@
             <aside class="side" data-badges="{{ route('badges') }}" @can('documents.upload') data-mail-fetch="{{ route('inbox.mail.fetch') }}" @endcan>
                 <header class="site-header">
                     <button type="button" class="nav-toggle" aria-controls="nav" aria-expanded="true" aria-label="{{ __('app.nav.toggle') }}" data-tooltip="{{ __('app.nav.toggle') }}"><x-icon name="menu-2" /><span class="nav-dot" data-badge-any @unless (array_sum($badges) > 0) hidden @endunless></span></button>
-                    <a class="brand" href="{{ route('home') }}"><img src="{{ asset('img/logo.svg') }}" alt="{{ config('app.name') }}" width="608" height="100"></a>
+                    <a class="brand" href="{{ route('home') }}"><x-logo /></a>
                 </header>
                 <nav id="nav" class="sidebar" aria-label="{{ __('app.nav.label') }}">
                     @can('documents.upload')
@@ -114,6 +114,9 @@
                             <li><a class="nav-item tooltip-right" href="{{ route($entry['route']) }}" data-tooltip="{{ $entry['label'] }}" @if (request()->routeIs('m.'.$entry['module'].'.*')) aria-current="page" @endif><x-icon :name="$entry['icon']" /><span class="nav-text">{{ $entry['label'] }}</span></a></li>
                         @endforeach
                     </ul>
+                    {{-- Point 68: Hell / Dunkel (js/core/theme.js); shows the mode a click leads to. --}}
+                    <button type="button" class="nav-item nav-theme tooltip-right" data-theme-toggle data-to-dark="{{ __('app.theme.to_dark') }}" data-to-light="{{ __('app.theme.to_light') }}"
+                        data-tooltip="{{ __('app.theme.to_dark') }}"><x-icon name="moon" /><x-icon name="sun" /><span class="nav-text">{{ __('app.theme.to_dark') }}</span><span class="nav-text">{{ __('app.theme.to_light') }}</span></button>
                     {{-- Point 64: Sprachnotiz – only once the speech packs are installed (Software → Datenpakete). --}}
                     @if ($speech = \App\Http\Controllers\SpeechController::ready())
                         <button type="button" class="nav-item nav-voice tooltip-right" data-voice data-state="idle" aria-pressed="false"
@@ -191,7 +194,7 @@
             @endif
         @else
             <aside class="side side-plain">
-                <header class="site-header"><a class="brand" href="{{ url('/') }}"><img src="{{ asset('img/logo.svg') }}" alt="{{ config('app.name') }}" width="608" height="100"></a></header>
+                <header class="site-header"><a class="brand" href="{{ url('/') }}"><x-logo /></a></header>
             </aside>
         @endauth
         <div class="content">

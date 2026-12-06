@@ -12,6 +12,8 @@ return [
         'expand' => 'Widen menu',
     ],
     // Point 64: the microphone in the main menu.
+    // Point 68: the light/dark switch in the main menu.
+    'theme' => ['to_dark' => 'Dark mode', 'to_light' => 'Light mode'],
     'voice' => [
         'idle' => 'Voice note',
         'recording' => 'Listening … press to stop',

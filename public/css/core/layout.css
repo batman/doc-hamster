@@ -1,4 +1,5 @@
-/* Page frame: left column = dark logo block + side menu, right = content.
+/* Page frame: left column = logo block + side menu, right = content.
+   Point 69: the logo block is light in light mode (menu colour, a line below it) and dark in dark mode.
    Menu states (class on <html> or on .shell): none = wide, nav-rail = icons only, nav-closed = only the menu button. */
 .shell { display: flex; align-items: flex-start; min-height: 100vh; }
 .shell:has(> .side-plain) { flex-direction: column; }
@@ -10,13 +11,17 @@
     background: var(--surface); border-right: 1px solid var(--border);
 }
 .side-plain { position: static; width: auto; height: auto; background: none; border: 0; }
-.site-header { display: flex; align-items: center; flex: none; height: 3.5rem; background: var(--secondary); color: var(--secondary-text); }
-.site-header a { color: var(--secondary-text); }
+:root { --header-bg: var(--surface); --header-text: var(--text); --header-line: var(--border); }
+:root[data-theme="dark"] { --header-bg: var(--secondary); --header-text: var(--secondary-text); --header-line: var(--secondary); }
+.site-header { display: flex; align-items: center; flex: none; height: 3.5rem; background: var(--header-bg); color: var(--header-text); border-bottom: 1px solid var(--header-line); }
+.site-header a { color: var(--header-text); }
 .site-header .brand { display: flex; align-items: center; padding-inline: .25rem 1rem; text-decoration: none; }
 .side-plain .site-header .brand { padding-inline: 1rem; }
 .brand img { display: block; width: auto; height: 1.65rem; } /* point 67: the wide logo (mark + docHamster) fits the 15rem column */
-.nav-toggle { flex: none; width: 3.5rem; min-height: 3.5rem; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--secondary-text); }
-.nav-toggle:hover { background: rgb(255 255 255 / .12); box-shadow: none; }
+.brand .logo-dark, :root[data-theme="dark"] .brand .logo-light { display: none; }
+:root[data-theme="dark"] .brand .logo-dark { display: block; }
+.nav-toggle { flex: none; width: 3.5rem; min-height: 3.5rem; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--header-text); }
+.nav-toggle:hover { background: color-mix(in srgb, var(--header-text) 12%, transparent); box-shadow: none; }
 .nav-toggle .icon { width: 1.75rem; height: 1.75rem; }
 
 /* Side menu */
@@ -28,6 +33,11 @@
 /* Point 64: Sprachnotiz – the microphone sits right above Abmelden; red and pulsing while it listens, turning while it writes. */
 .nav-voice { margin-top: auto; }
 .nav-voice + .nav-logout { margin-top: 0; }
+/* Point 68: Hell / Dunkel, the first of the bottom entries; it shows the mode a click leads to (js/core/theme.js). */
+.nav-theme { margin-top: auto; }
+.nav-theme + :is(.nav-voice, .nav-logout) { margin-top: 0; }
+:root:not([data-theme="dark"]) .nav-theme > :is(.icon:nth-of-type(2), .nav-text:nth-of-type(2)),
+:root[data-theme="dark"] .nav-theme > :is(.icon:nth-of-type(1), .nav-text:nth-of-type(1)) { display: none; }
 .nav-voice[data-state="recording"] { color: var(--error); }
 .nav-voice[data-state="recording"] > .icon { animation: voice-pulse 1s ease-in-out infinite; }
 .nav-voice[data-state="working"] > .icon { animation: spin 1s linear infinite; }
@@ -115,14 +125,14 @@
 /* Floating menu button (Go 2026-11-07, point 3, A24): with the menu folded away on desktop, and always on phones,
    the button floats over the content with a shadow instead of sitting in a dark block. */
 @media (min-width: 64rem) {
-    :is(html.nav-closed, .shell.nav-closed) .side:not(.side-plain) .site-header { background: none; }
-    :is(html.nav-closed, .shell.nav-closed) .nav-toggle { margin: .5rem; width: 2.75rem; min-height: 2.75rem; border-radius: 12px; background: var(--secondary); box-shadow: 0 4px 14px rgb(0 0 0 / .3); }
+    :is(html.nav-closed, .shell.nav-closed) .side:not(.side-plain) .site-header { background: none; border-bottom: 0; }
+    :is(html.nav-closed, .shell.nav-closed) .nav-toggle { margin: .5rem; width: 2.75rem; min-height: 2.75rem; border-radius: 12px; background: var(--secondary); color: var(--secondary-text); box-shadow: 0 4px 14px rgb(0 0 0 / .3); }
     :is(html.nav-closed, .shell.nav-closed) .nav-dot { top: .45rem; right: .45rem; }
     :is(html.nav-closed, .shell.nav-closed) .nav-toggle .icon { width: 1.5rem; height: 1.5rem; }
 }
 @media (max-width: 63.99rem) {
-    .side:not(.side-plain) .site-header { background: none; }
-    .side:not(.side-plain) .nav-toggle { margin: .5rem; width: 2.75rem; min-height: 2.75rem; border-radius: 12px; background: var(--secondary); box-shadow: 0 4px 14px rgb(0 0 0 / .3); }
+    .side:not(.side-plain) .site-header { background: none; border-bottom: 0; }
+    .side:not(.side-plain) .nav-toggle { margin: .5rem; width: 2.75rem; min-height: 2.75rem; border-radius: 12px; background: var(--secondary); color: var(--secondary-text); box-shadow: 0 4px 14px rgb(0 0 0 / .3); }
     .nav-dot { top: .45rem; right: .45rem; }
     .side:not(.side-plain) .nav-toggle .icon { width: 1.5rem; height: 1.5rem; }
 }

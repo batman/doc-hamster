@@ -59,3 +59,12 @@
 
 /* The upload chip shown in place, not pinned to the corner (Hochlade-Dialog sample). */
 .upload-chip.sg-static { position: static; margin: 0 1.5rem 1rem; }
+
+/* Point 67: the logo large, on light and on dark ground, and the app symbol in its sizes. */
+.sg-logos { display: grid; gap: 1rem; margin-top: 1rem; }
+.sg-logo { margin: 0; padding: 2.5rem 2rem; border: 1px solid var(--border); border-radius: var(--radius); }
+.sg-logo img { display: block; width: 100%; max-width: 40rem; height: auto; }
+.sg-logo-light { background: #faf9f5; }
+.sg-logo-dark { background: #1a1a18; }
+.sg-icons { align-items: flex-end; gap: 1.5rem; }
+.sg-icons img { display: block; }

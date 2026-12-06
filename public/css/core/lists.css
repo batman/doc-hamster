@@ -69,7 +69,7 @@ ul.pick-list { margin: .75rem 0; }
    marked list row and the opener row (below) – a raised white surface with a light shadow and the orange symbol. No bar,
    no border, no bold text; it reads on the menu, in windows, in cards and in the folded rail. */
 :root { --mark-surface: #fff; --mark-shadow: 0 1px 3px rgb(60 40 20 / .18), 0 4px 10px rgb(60 40 20 / .08); }
-@media (prefers-color-scheme: dark) { :root { --mark-surface: color-mix(in srgb, var(--text) 13%, var(--bg)); --mark-shadow: 0 1px 3px rgb(0 0 0 / .45), 0 4px 10px rgb(0 0 0 / .25); } }
+:root[data-theme="dark"] { --mark-surface: color-mix(in srgb, var(--text) 13%, var(--bg)); --mark-shadow: 0 1px 3px rgb(0 0 0 / .45), 0 4px 10px rgb(0 0 0 / .25); }
 :is(.nav-item[aria-current="page"], .menu-item[aria-checked="true"], .list-entry.is-marked, .pick-row:has(input:checked), .pick-row.is-marked, .pick-row.is-static.is-marked:has(> span a)),
 :is(.nav-item[aria-current="page"], .menu-item[aria-checked="true"], .list-entry.is-marked, .pick-row:has(input:checked), .pick-row.is-marked, .pick-row.is-static.is-marked:has(> span a)):hover {
     background: var(--mark-surface); box-shadow: var(--mark-shadow); font-weight: inherit;
