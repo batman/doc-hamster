@@ -27,9 +27,9 @@ final class PwaController
             'background_color' => '#30302e',
             'theme_color' => '#30302e',
             'icons' => [
-                ['src' => asset('img/app-icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png'],
-                ['src' => asset('img/app-icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png'],
-                ['src' => asset('img/app-icon-maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => asset('img/app-icon-192.png').'?v='.config('dochamster.version'), 'sizes' => '192x192', 'type' => 'image/png'],
+                ['src' => asset('img/app-icon-512.png').'?v='.config('dochamster.version'), 'sizes' => '512x512', 'type' => 'image/png'],
+                ['src' => asset('img/app-icon-maskable-512.png').'?v='.config('dochamster.version'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
             ],
             'share_target' => [
                 'action' => route('share.store', absolute: false),

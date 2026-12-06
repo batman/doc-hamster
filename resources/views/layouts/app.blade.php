@@ -28,9 +28,9 @@
         {{-- Point 115: where core/error-report.js sends browser errors (Einstellungen → Log). --}}
         <meta name="log-client" content="{{ route('log.client') }}">
     @endauth
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
-    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v={{ config('dochamster.version') }}" sizes="48x48">
+    <link rel="icon" href="{{ asset('favicon.svg') }}?v={{ config('dochamster.version') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}?v={{ config('dochamster.version') }}">
     {{-- Point 151: the app installs on the home screen and is a share target on Android (core/pwa.js registers sw.js). --}}
     @unless (request()->routeIs('phone-check'))
         <link rel="manifest" href="{{ route('manifest') }}" data-sw="{{ asset('sw.js') }}">
