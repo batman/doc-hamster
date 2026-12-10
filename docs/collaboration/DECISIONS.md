@@ -414,3 +414,13 @@ Short entries for product decisions that were taken while building and were not 
 - **Status:** decided and built
 - **Decision:** an empty "Postausgangs-Server" means the mailbox's own server (with Plesk and most providers they are the same); the field is only for providers with a separate one. The text under every sent e-mail is one sentence per line, German first and then the same in English; the answer line goes when there is no address for answers.
 - **Reason:** the PO set up the mailbox once and did not see why the server had to be entered twice; recipients abroad read the English part.
+
+### D-053 · Everything for the tax advisor in their language — Owner: PO (point 73, F33, A152–A154, 2026-12-10)
+- **Status:** decided and built
+- **Decision:** every person has a language (Personen, Mein Konto). A receipt pack is made in one language, preselected with the language most people who may see packs use (the tax advisor); its file name, PDF, index.csv and folders follow it. Per pack one more download: the pack PDF, the originals and index.csv in one ZIP.
+- **Reason:** an English-speaking tax advisor gets everything in English without the company having to switch its own language.
+
+### D-054 · The Jahresabschluss is a module, computed, not generated — Owner: PO (point 74, F34, A155–A161, 2026-12-10)
+- **Status:** decided and built (`modules/jahresabschluss`)
+- **Decision:** a draft of the year's financial statements in English (profit or loss, financial position, changes in equity, cash flows, checks) as docHamster's own module, so docHamster stays a receipt app. Every figure comes from a small double-entry ledger over the company accounts (business and Kasse): lines via Gründe/tags or chosen per booking, opening balances once per year, year-end entries, a tax estimate (profit before tax × rate unless a tax entry is booked). Company receipts "Ins Belegpaket" without a booking count as paid by the director. Checks show red what does not add up. PDF and a number list with receipt references; tests for every calculation.
+- **Reason:** the PO wants it mathematically correct and reproducible at the press of a button – no AI (D-019).

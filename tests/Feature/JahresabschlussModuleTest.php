@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\Banking\BankAccount;
+use App\Domain\Banking\Transaction;
+use App\Domain\Banking\TransactionMatch;
+use App\Domain\Documents\Document;
+use App\Domain\Documents\Tag;
+use App\Domain\Org\CurrentOrg;
+use App\Domain\Org\Membership;
+use App\Domain\Properties\PropertyValues;
+use App\Modules\InstalledModules;
+use App\Modules\Manifest;
+use App\Modules\ModuleInstaller;
+use App\Modules\ModuleLoader;
+use DocHamsterModules\Jahresabschluss\Books;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+
+/*
+| Point 74 (A155, A158, A161): the Jahresabschluss module reads a year – lines from Gründe/tags and single choices,
+| transfers to own accounts, company receipts paid privately – and its page, PDF and number list answer. Synthetic data.
+*/
+uses(RefreshDatabase::class)->group('db');
+
+beforeEach(function (): void {
+    Storage::fake('local');
+    $this->root = sys_get_temp_dir().'/dh-ja-'.bin2hex(random_bytes(4));
+    File::ensureDirectoryExists($this->root);
+    $this->app->instance(InstalledModules::class, new InstalledModules($this->root));
+    $this->owner = Membership::factory()->owner()->create();
+    app(CurrentOrg::class)->set($this->owner);
+    $zipFile = $this->root.'/module.zip';
+    $zip = new ZipArchive;
+    $zip->open($zipFile, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    foreach (File::allFiles(base_path('modules/jahresabschluss'), true) as $file) {
+        $zip->addFile($file->getPathname(), str_replace('\\', '/', $file->getRelativePathname()));
+    }
+    $zip->close();
+    $manifest = Manifest::from(json_decode((string) file_get_contents(base_path('modules/jahresabschluss/dochamster-module.json')), true));
+    app(ModuleInstaller::class)->install($manifest, 'batman/doc-hamster#module-jahresabschluss', $manifest->rights, $zipFile);
+    app(ModuleLoader::class)->boot();
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->root);
+});
+
+it('builds the year from bookings, tags, own transfers and privately paid receipts', function (): void {
+    $giro = BankAccount::query()->create(['name' => 'Giro', 'currency' => 'EUR', 'iban' => 'DE00 0000 0000 0000 0000 01']);
+    $cash = BankAccount::query()->create(['name' => 'Kasse', 'currency' => 'EUR', 'kind' => BankAccount::CASH, 'opening_balance_minor' => 5000]);
+    BankAccount::query()->create(['name' => 'Privat', 'currency' => 'EUR', 'kind' => BankAccount::PRIVATE]);
+    $booking = static fn (BankAccount $a, string $date, int $amount, array $more = []): Transaction => Transaction::query()->create(
+        ['bank_account_id' => $a->id, 'booking_date' => $date, 'amount_minor' => $amount, 'currency' => 'EUR', 'fingerprint' => bin2hex(random_bytes(6))] + $more);
+
+    $booking($giro, '2025-12-30', 100000);
+    $sale = $booking($giro, '2026-03-01', 500000, ['counterparty' => 'Kunde Muster', 'balance_minor' => 600000]);
+    $rent = $booking($giro, '2026-04-01', -120000, ['counterparty' => 'Vermieter Muster', 'balance_minor' => 480000]);
+    $booking($giro, '2026-05-01', -20000, ['counterparty_iban' => 'DE00000000000000000001', 'balance_minor' => 460000]);
+    $booking($cash, '2026-05-01', 20000);
+    $open = $booking($giro, '2026-06-01', -3000, ['balance_minor' => 457000]);
+
+    $income = Tag::query()->create(['name' => 'Einnahme']);
+    $office = Tag::query()->create(['name' => 'Büro']);
+    $invoice = Document::query()->create(['uploaded_by' => $this->owner->user_id, 'title' => 'Rechnung 1']);
+    $invoice->tags()->attach($income->id);
+    TransactionMatch::query()->create(['transaction_id' => $sale->id, 'document_id' => $invoice->id, 'state' => TransactionMatch::CONFIRMED]);
+    $lease = Document::query()->create(['uploaded_by' => $this->owner->user_id, 'title' => 'Mietvertrag']);
+    $lease->tags()->attach($office->id);
+    TransactionMatch::query()->create(['transaction_id' => $rent->id, 'document_id' => $lease->id, 'state' => TransactionMatch::CONFIRMED]);
+
+    $paper = Document::query()->create(['uploaded_by' => $this->owner->user_id, 'title' => 'Papier bar', 'doc_date' => '2026-07-01']);
+    $paper->forceFill(['in_receipt_pack' => true])->save();
+    $paper->tags()->attach($office->id);
+    app(PropertyValues::class)->set($paper, 'invoice_amount', '45,90');
+    $unclear = Document::query()->create(['uploaded_by' => $this->owner->user_id, 'title' => 'Ohne Betrag', 'doc_date' => '2026-08-01']);
+    $unclear->forceFill(['in_receipt_pack' => true])->save();
+
+    $books = new Books($this->owner->org_id);
+    $books->saveRule('tag', $income->id, 'revenue');
+    $books->saveRule('tag', $office->id, 'admin_expenses');
+    $books->saveOpening(2026, 'share_capital', 105000);
+    $books->saveOpening(2026, 'cash:'.$cash->id, 5000);
+
+    $year = $books->year(2026);
+    $r = $year['result'];
+    expect($r['pl']['revenue'])->toBe(500000)
+        ->and($r['pl']['admin_expenses'])->toBe(-124590)
+        ->and($r['liabilities']['director'])->toBe(4590)
+        ->and($r['assets']['cash'])->toBe(100000 + 5000 + 500000 - 120000 - 3000)
+        ->and($r['checks']['unassigned'])->toBe(1)
+        ->and($r['checks']['unclear'])->toBe(1)
+        ->and($r['checks']['transfers'])->toBe(0)
+        ->and($r['checks']['opening'])->toBe(0)
+        ->and($r['checks']['cash'])->toBe(0);
+
+    $books->choose($open->id, 'finance_costs');
+    $books->choose($unclear->id, Books::NONE);
+    $r = $books->year(2026)['result'];
+    expect($r['checks'])->toBe(['opening' => 0, 'balance' => 0, 'transfers' => 0, 'unassigned' => 0, 'unclear' => 0, 'cash' => 0])
+        ->and($r['profit'])->toBe(500000 - 124590 - 3000);
+
+    $this->actingAs($this->owner->user);
+    $this->get('/m/jahresabschluss/settings?year=2026')->assertOk()->assertSee('Jahresabschluss 2026');
+    $this->get('/m/jahresabschluss/pdf?year=2026')->assertOk()->assertDownload('Financial_statements_2026_draft.pdf');
+    expect($this->get('/m/jahresabschluss/numbers?year=2026')->streamedContent())->toContain('Kunde Muster')->toContain('Paid by the director');
+    $this->postJson('/m/jahresabschluss/settings/rate', ['rate' => '12,5'])->assertOk()->assertJson(['reload' => true]);
+    expect($books->settings()['rate_bp'])->toBe(1250);
+});
