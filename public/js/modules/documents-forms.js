@@ -17,7 +17,8 @@
         const save = savedByButton(input);
         if (save) save.hidden = input.value === input.defaultValue;
     };
-    const autosave = (form, field = null) => {
+    const autosave = (form, field = null, changed = field) => {
+        const flash = ok => DocHamster.flashField?.(changed, ok);
         const body = new FormData(form);
         form.querySelectorAll('.field-addon :is(input, textarea)').forEach(input => {
             if (input !== field && input.name && savedByButton(input)) body.set(input.name, input.defaultValue);
@@ -34,13 +35,25 @@
             // An answer with "reload" changes what the page shows (e.g. Assistenten: the door opened): its window reloads.
             const win = json.reload ? form.closest('section[data-window]') : null;
             if (win && DocHamster.reloadWindow) {
-                DocHamster.reloadWindow(win, new URL(win.dataset.windowUrl ?? location.href, location.href), '.win-body').catch(() => {});
+                // Point 81: the same field glows in the redrawn window (found by the form's place and the field's name).
+                const forms = [...win.querySelectorAll('form[data-autosave]')];
+                const place = forms.indexOf(form);
+                const name = changed?.name;
+                DocHamster.reloadWindow(win, new URL(win.dataset.windowUrl ?? location.href, location.href), '.win-body')
+                    .then(() => {
+                        const again = win.querySelectorAll('form[data-autosave]')[place];
+                        DocHamster.flashField?.(name ? again?.elements.namedItem(name) : null, true);
+                    })
+                    .catch(() => {});
+            } else {
+                flash(true);
             }
         }).catch(error => {
             if (field) {
                 field.closest('.field-addon').classList.add('is-error');
                 field.setAttribute('aria-invalid', 'true');
             }
+            flash(false);
             fail(error);
         });
     };
@@ -54,7 +67,7 @@
         if (el.matches('[data-color-hex]') && el.value !== '' && !/^#[0-9a-f]{6}$/i.test(el.value)) {
             return; // not a colour yet
         }
-        autosave(form);
+        autosave(form, null, el);
     });
     document.addEventListener('input', event => {
         if (event.target.closest?.('form[data-autosave] .field-addon')) {

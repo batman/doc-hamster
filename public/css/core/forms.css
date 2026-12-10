@@ -184,7 +184,7 @@ textarea.edit-in-place-field { min-height: 40px; padding: .45rem .5rem; resize: 
 .edit-in-place-small, .edit-in-place-field.edit-in-place-small { font-size: .85rem; line-height: 1.45; color: var(--muted); }
 .edit-in-place-field.edit-in-place-small { color: var(--text); font-family: inherit; }
 p.edit-in-place-small.is-plain { white-space: pre-wrap; overflow-wrap: anywhere; }
-.toast.toast-error { border-color: var(--danger); }
+.toast.toast-error { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--bg)); }
 .toast.toast-error::before { content: ""; flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: var(--danger); }
 /* Point 232: a button closing a form keeps some air above the last field. */
 form > .field + :is(button, .button, .actions) { margin-top: 1.5rem; }

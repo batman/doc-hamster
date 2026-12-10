@@ -4,7 +4,9 @@
     //   later), a click closes it at once;
     // - DocHamster.confirm({ title, text, ok, danger }): our own question in the framework dialog; resolves true/false.
     //   The yes button is the main button, red (button-danger) only for a delete (danger: true).
-    // Texts from <div hidden data-app-texts> in the layout; toasts drawn by the server ([data-toast]) close themselves too.
+    // - DocHamster.flashField(el, ok): point 81 (A178/A179) – a saved field glows green for a moment; a refused one
+    //   stays red until it is changed again.
+    // An error toast (A179) stays until clicked. Texts from <div hidden data-app-texts> in the layout; toasts drawn by the server ([data-toast]) close themselves too.
     const DocHamster = window.DocHamster;
     const texts = () => document.querySelector('[data-app-texts]')?.dataset ?? {};
 
@@ -34,7 +36,21 @@
         }
         el.addEventListener('click', leave);
         document.body.append(el);
-        setTimeout(leave, undo ? 8000 : 4000);
+        if (!error) setTimeout(leave, undo ? 8000 : 4000);
+    };
+
+    const flashField = (el, ok = true) => {
+        if (!(el instanceof Element)) return;
+        el.classList.remove('is-saved', 'is-save-failed');
+        if (!ok) {
+            el.classList.add('is-save-failed');
+            el.addEventListener('input', () => el.classList.remove('is-save-failed'), { once: true });
+            el.addEventListener('change', () => el.classList.remove('is-save-failed'), { once: true });
+            return;
+        }
+        void el.offsetWidth; // restart the glow when the same field saves twice in a row
+        el.classList.add('is-saved');
+        el.addEventListener('animationend', () => el.classList.remove('is-saved'), { once: true });
     };
 
     const confirm = ({ title, text = '', ok, danger = false }) => new Promise(resolve => {
@@ -89,6 +105,7 @@
 
     if (DocHamster) {
         DocHamster.toast = toast;
+        DocHamster.flashField = flashField;
         DocHamster.confirm = confirm;
     }
 

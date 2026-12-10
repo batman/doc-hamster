@@ -149,12 +149,22 @@ label.tag-choice { color: inherit; }
 .button-small { display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: 0 1rem; }
 .button-small .icon { width: 1.15rem; height: 1.15rem; }
 
-/* Toast: a short status top right that closes itself (A22) */
+/* Toast: a short status top right that closes itself (A22); point 81 (A177): green and clearly visible – a tinted
+   green box with a check, bold text. An error toast (forms.css) is red and stays until clicked. */
 .toast {
-    position: fixed; top: 1rem; right: 1rem; z-index: 60; display: flex; align-items: center; gap: .6rem; max-width: min(26rem, calc(100% - 2rem));
-    padding: .7rem 1rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: calc(var(--radius) / 2); box-shadow: var(--shadow);
+    position: fixed; top: 1rem; right: 1rem; z-index: 60; display: flex; align-items: center; gap: .7rem; max-width: min(28rem, calc(100% - 2rem));
+    padding: .85rem 1.15rem; background: color-mix(in srgb, var(--ok) 14%, var(--bg)); color: var(--text); font-weight: 600;
+    border: 2px solid var(--ok); border-radius: calc(var(--radius) / 2); box-shadow: var(--shadow);
     animation: toast-in .2s ease-out;
 }
+.toast:not(.toast-error):not(:has(> .icon))::before {
+    content: "✓"; flex: none; display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%;
+    background: var(--ok); color: var(--bg); font-size: .85rem; line-height: 1;
+}
+/* Point 81 (A178, A179): the field that was just saved glows green for a moment; a refused one stays red. */
+.is-saved { animation: field-saved 1.6s ease-out; }
+@keyframes field-saved { 0%, 40% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 55%, transparent); border-color: var(--ok); } 100% { box-shadow: 0 0 0 3px transparent; } }
+.is-save-failed, .field-addon > .is-save-failed { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 35%, transparent); }
 .toast .icon { flex: none; color: var(--ok); }
 .toast.is-leaving { opacity: 0; translate: 0 -.5rem; transition: opacity .3s, translate .3s; }
 @keyframes toast-in { from { opacity: 0; translate: 0 -.5rem; } }

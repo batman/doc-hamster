@@ -63,11 +63,13 @@
             .then(data => {
                 box.textContent = typeof data.value === 'string' ? data.value : value.trim();
                 note(box.dataset.saved, false);
+                window.DocHamster?.flashField?.(box, true);
                 window.DocHamster?.emit('edit-in-place:saved', { box, json: data });
             })
             .catch(error => {
                 box.textContent = old;
                 note(error?.message || box.dataset.failed, true);
+                window.DocHamster?.flashField?.(box, false);
             })
             .finally(() => box.classList.remove('is-saving'));
     };

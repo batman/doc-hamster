@@ -614,6 +614,8 @@
             <p class="sg-note">Strg/⌘-Klick wählt einzelne Zeilen dazu, Umschalt-Klick einen Bereich (orange getönt); gezogen werden alle gewählten zusammen. Danach eine Meldung „3 Dokumente nach „X“ verschoben“ mit „Rückgängig“.</p>
             <div class="toast" role="status" style="position: static; animation: none; margin-top: .75rem;"><span>3 Dokumente nach „Steuer 2026“ verschoben</span><button type="button" class="button-quiet button-small toast-action">Rückgängig</button></div>
             <div class="toast toast-error" role="alert" style="position: static; animation: none; margin-top: .75rem;"><span>Verschieben ging nicht: Der Ordner wurde gelöscht.</span></div>
+            <p class="sg-note">Punkt 81: Ein Toast ist grün (Rand, Tönung, Häkchen, fett) und schließt sich nach 4 s; ein Fehler-Toast bleibt, bis man ihn anklickt. Ein Feld, das gerade gespeichert hat, leuchtet kurz grün (<code>is-saved</code>, <code>DocHamster.flashField(feld)</code>); ein abgelehntes bleibt rot (<code>is-save-failed</code>), bis es geändert wird.</p>
+            <div class="sg-row"><input type="text" class="is-save-failed" value="31.02.2026" aria-label="Datum"></div>
             <p class="sg-note">Fehler-Toast (<code>DocHamster.toast(text, { error: true })</code> → <code>toast toast-error</code>): roter Rand und roter Punkt.</p>
 
             <h4 class="sg-pad">Maximieren und Wiederherstellen</h4>
