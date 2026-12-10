@@ -23,6 +23,7 @@ return [
         'straighten' => 'Geraderücken und Zuschneiden vorschlagen (Fotos)',
         'correct' => 'Korrekturen erkannter Werte vorschlagen',
         'settings' => 'Einstellungen vorschlagen',
+        'modules' => 'Vorschläge für Module (z. B. Zeilen und Abschlussbuchungen im Jahresabschluss)',
     ],
     'needs_read' => 'Zum Vorschlagen braucht der Assistent auch „Buchungen und Dokumente lesen“.',
     'rights_first' => 'Bitte zuerst mindestens ein Recht anhaken – erst dann lässt sich der Zugang öffnen.',

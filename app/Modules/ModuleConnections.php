@@ -33,6 +33,20 @@ final class ModuleConnections
     /** @var list<array{module: string, minutes: int, task: callable}> */
     public array $tasks = [];
 
+    /**
+     * Point 83: tools for the assistants (MCP), name => definition; a propose tool needs the right "Vorschläge für Module".
+     *
+     * @var array<string, array{module: string, title: string, description: string, schema: array<string, mixed>, propose: bool, handler: callable}>
+     */
+    public array $assistantTools = [];
+
+    /**
+     * Point 83: kinds of proposals a module takes over itself, kind ("m_…") => how the tile shows it and what "Ja" does.
+     *
+     * @var array<string, array{module: string, label: string, tile: string, icon: string, values: callable, apply: callable}>
+     */
+    public array $proposalKinds = [];
+
     /** @var array<string, ModuleContext> the context of each started module, for its queued jobs (ModuleRuntime) */
     public array $contexts = [];
 

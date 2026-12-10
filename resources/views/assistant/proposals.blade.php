@@ -24,7 +24,7 @@
                 <div class="switcher" role="group" aria-label="{{ __('proposals.filter_kind') }}">
                     <a href="{{ $reload(['kind' => null, 'page' => null]) }}" data-window-reload="kind" aria-pressed="{{ $filter['kind'] === '' ? 'true' : 'false' }}">{{ __('proposals.all') }} <span class="pill">{{ $total }}</span></a>
                     @foreach ($kinds as $kind => $count)
-                        <a href="{{ $reload(['kind' => $kind, 'page' => null]) }}" data-window-reload="kind" aria-pressed="{{ $filter['kind'] === $kind ? 'true' : 'false' }}"><x-icon :name="\App\Http\Controllers\Assistant\ProposalController::ICONS[$kind]" />{{ __('proposals.kinds.'.$kind) }} <span class="pill">{{ $count }}</span></a>
+                        <a href="{{ $reload(['kind' => $kind, 'page' => null]) }}" data-window-reload="kind" aria-pressed="{{ $filter['kind'] === $kind ? 'true' : 'false' }}"><x-icon :name="\App\Http\Controllers\Assistant\ProposalController::icon($kind)" />{{ \App\Domain\Assistant\Proposal::label($kind) }} <span class="pill">{{ $count }}</span></a>
                     @endforeach
                 </div>
             @endif
@@ -73,7 +73,7 @@
                     $listed = $kind === \App\Domain\Assistant\Proposal::FOLDER_CREATE;
                 @endphp
                 <article class="card" data-window-row>
-                    <h3 class="card-head"><x-icon :name="\App\Http\Controllers\Assistant\ProposalController::ICONS[$kind]" />{{ __('proposals.tile.'.$kind) }}
+                    <h3 class="card-head"><x-icon :name="\App\Http\Controllers\Assistant\ProposalController::icon($kind)" />{{ \App\Domain\Assistant\Proposal::tile($kind) }}
                         @if ($proposal->sure === true)<span class="pill pill-ok">{{ __('proposals.sure') }}</span>@elseif ($proposal->sure === false)<span class="pill pill-warning">{{ __('proposals.unsure') }}</span>@endif
                     </h3>
                     @if (isset($conflicts[$proposal->id]))

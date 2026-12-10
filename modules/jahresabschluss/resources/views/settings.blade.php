@@ -175,6 +175,8 @@
         </form>
     </x-fold-card>
 
+    @include('m-jahresabschluss::_adjust')
+
     <x-fold-card fold="m-jahresabschluss.tax" :title="__('m-jahresabschluss::texts.tax')" icon="percentage" folded
         :summary="number_format($rate / 100, 2, ',', '.').' % · '.$settings['currency']">
         <p class="card-text">{{ __('m-jahresabschluss::texts.rate_text') }}</p>

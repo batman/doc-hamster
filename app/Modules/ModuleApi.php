@@ -16,9 +16,10 @@ final class ModuleApi
     /**
      * Point 79 (A174): goes up whenever docHamster offers modules something new (nothing breaks). A module states the
      * lowest level it needs ("api_level"); a docHamster below it refuses to install it and says to update docHamster.
-     * 1 = the start, 2 = roleRight(), can() and the check of menuEntry().
+     * 1 = the start, 2 = roleRight(), can() and the check of menuEntry(), 3 = assistantTool(), proposalKind() and
+     * propose() (point 83).
      */
-    public const int LEVEL = 2;
+    public const int LEVEL = 3;
 
     /** The rights a module can ask for (F14 a); the owner grants them at install, an update asks for new ones again. */
     public const array RIGHTS = ['documents_read', 'documents_write', 'bookings_read', 'bookings_write', 'network'];

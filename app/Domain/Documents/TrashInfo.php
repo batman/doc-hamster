@@ -55,7 +55,7 @@ final class TrashInfo
             : __('documents.deleted_at', ['date' => $when]);
         $proposal = $info['proposal'] ?? null;
         if ($proposal !== null) {
-            $line .= ' '.__('documents.trash_info.proposal', ['kind' => __('proposals.tile.'.$proposal->kind), 'from' => $proposal->assistant ?? __('proposals.assistant')]);
+            $line .= ' '.__('documents.trash_info.proposal', ['kind' => Proposal::tile($proposal->kind), 'from' => $proposal->assistant ?? __('proposals.assistant')]);
         }
 
         return (string) $line;

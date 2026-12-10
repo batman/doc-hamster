@@ -36,7 +36,7 @@ public/…                    CSS, JS, images – served at /modules/<key>/…
 | `version` | `MAJOR.MINOR.PATCH`; the release tag is `v<version>`. |
 | `homepage` | `https://…` of the project (optional). |
 | `api` | The docHamster module interface it is built for: **1**. A module whose `api` does not fit is refused or switched off. |
-| `api_level` | Optional, default 1: the lowest level of the interface the module uses (`ModuleApi::LEVEL`; 2 = `roleRight`, `can`, the check of `menuEntry`). A docHamster below it does not install the module and tells the owner to update docHamster first. |
+| `api_level` | Optional, default 1: the lowest level of the interface the module uses (`ModuleApi::LEVEL`; 2 = `roleRight`, `can`, the check of `menuEntry`; 3 = `assistantTool`, `proposalKind`, `propose`). A docHamster below it does not install the module and tells the owner to update docHamster first. |
 | `rights` | What it needs, a subset of: `documents_read`, `documents_write`, `bookings_read`, `bookings_write`, `network`. Ask for as little as possible – the owner sees every right before installing; a new right in an update is asked again. |
 
 The release workflow adds `zip_sha256` to the published copy; docHamster refuses a zip that does not match it.
@@ -66,6 +66,9 @@ off and shows the reason on the Software page; docHamster itself keeps running.
 | `menuEntry($label, $icon, 'x', fn () => bool)` | An entry in the main menu; the optional check decides per request whether it shows (e.g. `can()`) | – |
 | `roleRight('view', $label)` | A right of the module the owner ticks per role on the Rollen page (group "Module"), stored as `m:<key>:view` | – |
 | `can('view')` | Whether the signed-in person has that right (the owner always) | – |
+| `assistantTool('x', $title, $description, $schema, $propose, fn (array $args): array)` | A tool at the MCP address, named `<key>_x`, answering `[failed?, text]`. A read tool needs the assistant right "lesen", a propose tool also "Vorschläge für Module". It changes nothing itself. | – |
+| `proposalKind('x', $label, $tile, $icon, fn (array $payload): array, fn (array $payload): string)` | A kind of proposal (`m_x`, at most 16 characters): the tile shows the booking/document of the payload and the lines the first callable gives; "Übernehmen" runs the second as the person who clicks (only the owner sees them) | – |
+| `propose('x', $payload, $reason, $sure)` | Files a proposal of the module's kind for the calling assistant; the same open proposal is filed once | – |
 | `documentAction($label, $icon, 'x', fn () => bool)` | An entry in a document's ⋯ menu; the route gets `{id}`; the optional check decides per request whether it shows | – |
 | `bookingAction($label, $icon, 'x')` | An entry in a booking's ⋯ menu; the route gets `{id}` | – |
 | `documents()` | Query of the documents (never those in private folders) | `documents_read` |

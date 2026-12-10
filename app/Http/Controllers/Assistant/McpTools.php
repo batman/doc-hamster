@@ -20,10 +20,12 @@ use App\Http\Badges;
 use App\Http\Controllers\Api\BankApiController;
 use App\Http\Controllers\Api\DocumentApiController;
 use App\Http\Middleware\AuthenticateAccessKey;
+use App\Modules\ModuleConnections;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
 
 /**
  * The tools an assistant sees at the MCP address (D-040). It changes nothing itself: it reads (right "read") and files
@@ -111,6 +113,9 @@ final class McpTools
             ...McpMore::definitions($id, $page, $propose),
             // Point 45: upload into the Posteingang.
             ...McpUpload::definitions($reason, $sure),
+            // Point 83: the tools of the started modules.
+            ...array_map(static fn (array $t): array => [$t['title'], $t['description'], $t['schema'], $t['propose'] ? AssistantAccess::PROPOSE_MODULES : $read],
+                app(ModuleConnections::class)->assistantTools),
         ];
     }
 
@@ -157,6 +162,18 @@ final class McpTools
             }
         }
 
+        // Point 83: a module's tool – a failing one answers with the reason, the connection goes on.
+        if (($tool = app(ModuleConnections::class)->assistantTools[$name] ?? null) !== null) {
+            try {
+                $answer = ($tool['handler'])($args);
+
+                return is_array($answer) && is_bool($answer[0] ?? null) && is_string($answer[1] ?? null) ? [$answer[0], $answer[1]] : [true, 'The module answered nothing.'];
+            } catch (Throwable $e) {
+                report($e);
+
+                return [true, 'The module '.$tool['module'].' failed: '.$e->getMessage()];
+            }
+        }
         if ($name === 'upload_document') {
             return McpUpload::upload($args, $text, $outer, $org);
         }
@@ -286,7 +303,7 @@ final class McpTools
         $proposal->update(['status' => Proposal::WITHDRAWN, 'decided_at' => now()]);
         Badges::forget();
         LogEntry::write('general', 'event', (string) __('assistant.log.withdrawn', ['connection' => (string) $key?->name, 'from' => (string) $proposal->assistant,
-            'kind' => (string) __('proposals.kinds.'.$proposal->kind)]), 'assistant.proposal_withdrawn', body: $proposal->reason);
+            'kind' => Proposal::label($proposal->kind)]), 'assistant.proposal_withdrawn', body: $proposal->reason);
 
         return [false, self::json(['proposal_id' => $proposal->id, 'message' => 'Withdrawn.'])];
     }

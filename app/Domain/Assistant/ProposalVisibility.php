@@ -36,7 +36,10 @@ final class ProposalVisibility
         $hidden = array_diff($existing, $visible);
         $privateFolders = $org->seesPrivate() ? [] : Folder::privateBranch();
 
-        return $proposals->filter(static fn (Proposal $p): bool => array_intersect(self::documents($p), $hidden) === []
+        // Point 83: a module's proposals are the owner's (who may manage modules).
+        $modules = Gate::allows('modules.manage');
+
+        return $proposals->filter(static fn (Proposal $p): bool => ($modules || ! str_starts_with($p->kind, 'm_')) && array_intersect(self::documents($p), $hidden) === []
             && array_intersect(self::folders($p), $privateFolders) === [])->values();
     }
 

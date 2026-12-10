@@ -40,12 +40,18 @@ final class ProposalController
         Proposal::FOLDER_CREATE => 'folder-plus', Proposal::FOLDER_RENAME => 'pencil', Proposal::FOLDER_MOVE => 'folder-up', Proposal::FOLDER_DELETE => 'trash',
     ];
 
+    /** Point 83: a module's kind brings its own symbol; a gone module's shows the puzzle piece. */
+    public static function icon(string $kind): string
+    {
+        return self::ICONS[$kind] ?? Proposal::module($kind)['icon'] ?? 'puzzle';
+    }
+
     public function index(Request $request, PropertyValues $values): View
     {
         $filter = $this->filter($request);
         $all = ProposalVisibility::filter(Proposal::query()->where('status', Proposal::OPEN)->oldest()->get()); // A95
         $kinds = [];
-        foreach (Proposal::KINDS as $kind) {
+        foreach (Proposal::kinds() as $kind) {
             $count = $all->where('kind', $kind)->count();
             if ($count > 0) {
                 $kinds[$kind] = $count;
@@ -155,7 +161,7 @@ final class ProposalController
         $kind = (string) $request->input('kind', '');
         $sure = (string) $request->input('sure', '');
 
-        return ['kind' => in_array($kind, Proposal::KINDS, true) ? $kind : '', 'sure' => in_array($sure, ['sure', 'unsure'], true) ? $sure : '',
+        return ['kind' => in_array($kind, Proposal::kinds(), true) ? $kind : '', 'sure' => in_array($sure, ['sure', 'unsure'], true) ? $sure : '',
             'q' => mb_substr(trim((string) $request->input('q', '')), 0, 200)];
     }
 

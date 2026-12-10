@@ -54,6 +54,18 @@ final class ProposalRunner
         if (str_starts_with($proposal->kind, 'folder_')) {
             return app(FolderProposals::class)->accept($proposal, $ip);
         }
+        // Point 83: a module's proposal – the module takes it over (and checks its own rights); only the owner.
+        if (str_starts_with($proposal->kind, 'm_')) {
+            $module = Proposal::module($proposal->kind) ?? throw new RuntimeException(__('proposals.module_gone'));
+            if (! Gate::allows('modules.manage')) {
+                throw new RuntimeException(__('proposals.not_allowed'));
+            }
+            $done = (string) ($module['apply'])($proposal->payload);
+            $this->audit->record('assistant.module_proposal', orgId: $this->org->id(), userId: $this->org->membership()->user_id,
+                meta: ['via' => 'assistant', 'proposal' => $proposal->id, 'module' => $module['module'], 'kind' => $proposal->kind], ip: $ip);
+
+            return $done;
+        }
         $p = $proposal->payload;
         $user = $this->org->membership()->user_id;
         $meta = static fn (array $more = []): array => ['via' => 'assistant', 'proposal' => $proposal->id, ...$more];

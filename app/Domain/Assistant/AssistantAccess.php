@@ -50,8 +50,11 @@ final class AssistantAccess
     /** Switching a setting, e.g. "Dokumentgröße optimieren" on. */
     public const PROPOSE_SETTINGS = 'settings';
 
+    /** Point 83: proposals for installed modules (e.g. the lines and year-end entries of the Jahresabschluss). */
+    public const PROPOSE_MODULES = 'modules';
+
     /** In this order on the page. */
-    public const RIGHTS = [self::READ, self::IMAGES, self::LOG, self::UPLOAD, self::PROPOSE_LINK, self::PROPOSE_MOVE, self::PROPOSE_FOLDERS, self::PROPOSE_CLEANUP, self::PROPOSE_SHRINK, self::PROPOSE_STRAIGHTEN, self::PROPOSE_CORRECT, self::PROPOSE_SETTINGS];
+    public const RIGHTS = [self::READ, self::IMAGES, self::LOG, self::UPLOAD, self::PROPOSE_LINK, self::PROPOSE_MOVE, self::PROPOSE_FOLDERS, self::PROPOSE_CLEANUP, self::PROPOSE_SHRINK, self::PROPOSE_STRAIGHTEN, self::PROPOSE_CORRECT, self::PROPOSE_SETTINGS, self::PROPOSE_MODULES];
 
     public static function enabled(?Organization $organization): bool
     {

@@ -157,19 +157,19 @@ final class Books
      * the year before in docHamster (A173, read by StatementReader), else from the module's own closing of the year
      * before (A172) as long as there are bookings that far back.
      *
-     * @return array{values: array<string, int>, source: string, document: string|null}
+     * @return array{values: array<string, int>, source: string, document: string|null, cash: int|null, pl: array<string, int>|null}
      */
     public function opening(int $year, int $depth = 0): array
     {
         $stored = $this->openings($year);
         $statement = $this->statement($year - 1);
         if ($statement !== null) {
-            return ['values' => array_merge($statement['values'], $stored), 'source' => 'statement', 'document' => $statement['title']];
+            return ['values' => array_merge($statement['values'], $stored), 'source' => 'statement', 'document' => $statement['title'], 'cash' => $statement['cash'], 'pl' => $statement['pl']];
         }
         $own = array_filter($stored, static fn (string $key): bool => ! str_starts_with($key, 'cash:'), ARRAY_FILTER_USE_KEY);
         $first = ModuleRuntime::context('jahresabschluss')->bookings()->whereIn('bank_account_id', collect($this->accounts())->pluck('id')->all())->min('booking_date');
         if ($own !== [] || $depth >= 25 || $first === null || (int) substr((string) $first, 0, 4) >= $year) {
-            return ['values' => $stored, 'source' => 'entered', 'document' => null];
+            return ['values' => $stored, 'source' => 'entered', 'document' => null, 'cash' => null, 'pl' => null];
         }
         $before = $this->year($year - 1, $depth + 1)['result'];
         $values = [];
@@ -185,14 +185,16 @@ final class Books
             $values['cash:'.$account] = $cash['computed'];
         }
 
-        return ['values' => array_merge($values, $stored), 'source' => 'carried', 'document' => null];
+        $pl = [...$before['pl'], 'before_tax' => $before['before_tax'], 'profit' => $before['profit']];
+
+        return ['values' => array_merge($values, $stored), 'source' => 'carried', 'document' => null, 'cash' => null, 'pl' => $pl];
     }
 
     /**
      * A173: the newest document with the statement of financial position at 31 December of that year. Its cash goes to
      * the one company account when there is only one.
      *
-     * @return array{values: array<string, int>, title: string}|null
+     * @return array{values: array<string, int>, title: string, cash: int|null, pl: array<string, int>|null}|null
      */
     public function statement(int $year): ?array
     {
@@ -213,8 +215,10 @@ final class Books
             if ($cash !== null && $accounts->count() === 1) {
                 $values['cash:'.$accounts->first()?->id] = $cash;
             }
+            // A186: the advisor's profit and loss of that year, for the column of the year before.
+            $pl = StatementReader::profitOrLoss((string) $document->getAttribute('ocr_text'));
 
-            return ['values' => $values, 'title' => $document->title];
+            return ['values' => $values, 'title' => $document->title, 'cash' => $cash, 'pl' => ($pl['year'] ?? null) === $year ? $pl['values'] : null];
         }
 
         return null;
@@ -284,7 +288,22 @@ final class Books
                 $rows[$i]['auto'] = true;
             }
         }
-        $bookings = array_map(static fn (array $row): array => ['account' => $row['booking']->bank_account_id, 'amount' => $row['booking']->amount_minor, 'line' => $row['line'], 'nd' => $row['nd']], $rows);
+        // A185: a booking split over lines – each part on its line (with the booking's sign), the rest on the booking's line.
+        $adjust = new Adjustments($this->orgId);
+        $splits = $adjust->splits();
+        $bookings = [];
+        foreach ($rows as $row) {
+            $b = $row['booking'];
+            $sign = $b->amount_minor < 0 ? -1 : 1;
+            $rest = $b->amount_minor;
+            foreach ($splits[$b->id] ?? [] as $part) {
+                $bookings[] = ['account' => $b->bank_account_id, 'amount' => $sign * (int) $part->amount_minor, 'line' => (string) $part->line, 'nd' => false];
+                $rest -= $sign * (int) $part->amount_minor;
+            }
+            if ($rest !== 0 || ! isset($splits[$b->id])) {
+                $bookings[] = ['account' => $b->bank_account_id, 'amount' => $rest, 'line' => $row['line'], 'nd' => $row['nd']];
+            }
+        }
 
         $private = [];
         $receipts = [];
@@ -308,12 +327,18 @@ final class Books
         }
 
         $entries = array_map(static fn (object $e): array => ['amount' => (int) $e->amount_minor, 'debit' => (string) $e->debit, 'credit' => (string) $e->credit], $this->entries($year));
+        // A184: the depreciation of the assets with a useful life.
+        $depreciation = $adjust->depreciation($year);
+        array_push($entries, ...array_map(static fn (array $d): array => ['amount' => $d['amount'], 'debit' => $d['debit'], 'credit' => $d['credit']], $depreciation));
         $rate = $this->rate($year);
         $result = Ledger::compute($openings, $cashOpening, $bookings, $private, $entries, $rate, $bankClosing);
         // A180: without a tax rate the tax would silently be 0 – a red check instead.
         $result['checks']['rate'] = $rate > 0 ? 0 : 1;
 
-        return ['result' => $result, 'rate_bp' => $rate, 'opening_source' => $opening['source'], 'opening_document' => $opening['document'], 'openings' => $openings, 'rows' => $rows, 'receipts' => $receipts, 'foreign' => $foreign, 'accounts' => $accounts, 'currency' => $settings['currency']];
+        // A186: the column of the year before – the advisor's figures where docHamster has their statements.
+        $prior = $openings === [] && $opening['pl'] === null ? [] : Prior::build($openings, $opening['cash'] ?? array_sum($cashOpening), $opening['pl']);
+
+        return ['result' => $result, 'prior' => $prior, 'depreciation' => $depreciation, 'splits' => $splits, 'rate_bp' => $rate, 'opening_source' => $opening['source'], 'opening_document' => $opening['document'], 'openings' => $openings, 'rows' => $rows, 'receipts' => $receipts, 'foreign' => $foreign, 'accounts' => $accounts, 'currency' => $settings['currency']];
     }
 
     /** A169: the line of a booking nobody gave one – to look through on the page. */

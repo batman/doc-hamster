@@ -20,7 +20,7 @@ return [
     'kinds' => [
         'unlink' => 'Verknüpfung lösen', 'title' => 'Titel', 'link' => 'Verknüpfen', 'move' => 'Aufräumen', 'duplicate' => 'Duplikate', 'delete' => 'Löschen', 'restore' => 'Wiederherstellen',
         'straighten' => 'Geraderücken', 'shrink' => 'Verkleinern', 'correct' => 'Korrekturen', 'setting' => 'Einstellungen',
-        'folder_create' => 'Neuer Ordner', 'folder_rename' => 'Ordner umbenennen', 'folder_move' => 'Ordner verschieben', 'folder_delete' => 'Ordner löschen',
+        'folder_create' => 'Neuer Ordner', 'folder_rename' => 'Ordner umbenennen', 'folder_move' => 'Ordner verschieben', 'folder_delete' => 'Ordner löschen', 'module' => 'Modul',
     ],
     'tile' => [
         'unlink' => 'Verknüpfung passt nicht', 'title' => 'Titel ändern', 'link' => 'Dokument zur Buchung', 'move' => 'In Ordner verschieben', 'duplicate' => 'Doppeltes Dokument', 'delete' => 'In den Papierkorb', 'restore' => 'Aus dem Papierkorb zurückholen?',
@@ -65,6 +65,7 @@ return [
         'setting_optimize' => 'Dokumentgröße optimieren ist eingeschaltet.',
     ],
     'gone_booking' => 'Die Buchung gibt es nicht mehr.',
+    'module_gone' => 'Das Modul dieses Vorschlags ist nicht mehr installiert oder ausgeschaltet.',
     'gone_trash' => 'Das Dokument liegt nicht mehr im Papierkorb.',
     'gone_document' => 'Das Dokument gibt es nicht mehr.',
     'gone_folder' => 'Den Ordner gibt es nicht mehr.',

@@ -62,6 +62,13 @@ final class ProposalTiles
     public function objects(Proposal $p): array
     {
         $d = $p->payload;
+        // Point 83: a module's proposal names a booking or a document (or nothing, e.g. a year-end entry).
+        if (str_starts_with($p->kind, 'm_')) {
+            return array_values(array_filter([
+                is_string($d['document_id'] ?? null) ? $this->document(__('proposals.label.document'), $d['document_id']) : null,
+                is_string($d['transaction_id'] ?? null) ? $this->booking($d['transaction_id']) : null,
+            ]));
+        }
 
         return match ($p->kind) {
             Proposal::LINK => [$this->document(__('proposals.label.document'), $d['document_id'] ?? null), $this->booking($d['transaction_id'] ?? null)],
@@ -88,6 +95,11 @@ final class ProposalTiles
     public function values(Proposal $p): array
     {
         $d = $p->payload;
+        if (str_starts_with($p->kind, 'm_')) {
+            $module = Proposal::module($p->kind);
+
+            return $module === null ? [] : array_values(array_filter(($module['values'])($d), static fn (mixed $l): bool => is_array($l) && is_string($l['label'] ?? null) && is_string($l['text'] ?? null)));
+        }
 
         return match ($p->kind) {
             Proposal::TITLE => [['label' => __('proposals.label.title'), 'text' => (string) ($d['title'] ?? '')]],
@@ -110,7 +122,7 @@ final class ProposalTiles
     /** Everything a search (A57) looks through: kind, reason, assistant, the names, dates and amounts of the tiles. */
     public function haystack(Proposal $p): string
     {
-        $parts = [__('proposals.kinds.'.$p->kind), __('proposals.tile.'.$p->kind), (string) $p->reason, (string) $p->assistant, (string) ($p->payload['title'] ?? ''), (string) ($p->payload['value'] ?? ''), (string) ($p->payload['name'] ?? '')];
+        $parts = [Proposal::label($p->kind), Proposal::tile($p->kind), (string) $p->reason, (string) $p->assistant, (string) ($p->payload['title'] ?? ''), (string) ($p->payload['value'] ?? ''), (string) ($p->payload['name'] ?? '')];
         foreach ($this->objects($p) as $object) {
             $parts[] = $object['title'].' '.$object['meta'];
         }

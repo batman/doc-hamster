@@ -23,6 +23,7 @@ return [
         'straighten' => 'Propose straightening and cutting out (photos)',
         'correct' => 'Propose corrections of recognised values',
         'settings' => 'Propose settings',
+        'modules' => 'Proposals for modules (e.g. lines and year-end entries of the Jahresabschluss)',
     ],
     'needs_read' => 'To propose anything the assistant also needs “Read bookings and documents”.',
     'rights_first' => 'Please tick at least one right first – only then can the access be opened.',

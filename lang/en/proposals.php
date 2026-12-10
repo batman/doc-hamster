@@ -20,7 +20,7 @@ return [
     'kinds' => [
         'unlink' => 'Unlinking', 'title' => 'Titles', 'link' => 'Linking', 'move' => 'Tidying up', 'duplicate' => 'Duplicates', 'delete' => 'Deleting', 'restore' => 'Restoring',
         'straighten' => 'Straightening', 'shrink' => 'Shrinking', 'correct' => 'Corrections', 'setting' => 'Settings',
-        'folder_create' => 'New folder', 'folder_rename' => 'Rename folder', 'folder_move' => 'Move folder', 'folder_delete' => 'Delete folder',
+        'folder_create' => 'New folder', 'folder_rename' => 'Rename folder', 'folder_move' => 'Move folder', 'folder_delete' => 'Delete folder', 'module' => 'Module',
     ],
     'tile' => [
         'unlink' => 'Link does not fit', 'title' => 'Change the title', 'link' => 'Document for a booking', 'move' => 'Move into a folder', 'duplicate' => 'Duplicate document', 'delete' => 'Into the bin', 'restore' => 'Bring back from the bin?',
@@ -65,6 +65,7 @@ return [
         'setting_optimize' => 'Optimise document size is switched on.',
     ],
     'gone_booking' => 'The booking no longer exists.',
+    'module_gone' => 'The module of this proposal is no longer installed or is switched off.',
     'gone_trash' => 'The document is no longer in the bin.',
     'gone_document' => 'The document no longer exists.',
     'gone_folder' => 'The folder no longer exists.',

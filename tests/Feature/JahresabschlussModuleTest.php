@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Domain\Assistant\AssistantAccess;
+use App\Domain\Assistant\Proposal;
+use App\Domain\Assistant\ProposalRunner;
 use App\Domain\Banking\BankAccount;
 use App\Domain\Banking\Transaction;
 use App\Domain\Banking\TransactionMatch;
@@ -11,10 +14,13 @@ use App\Domain\Org\CurrentOrg;
 use App\Domain\Org\Membership;
 use App\Domain\Org\OrgRole;
 use App\Domain\Properties\PropertyValues;
+use App\Http\Controllers\Assistant\McpTools;
 use App\Modules\InstalledModules;
 use App\Modules\Manifest;
+use App\Modules\ModuleConnections;
 use App\Modules\ModuleInstaller;
 use App\Modules\ModuleLoader;
+use DocHamsterModules\Jahresabschluss\Adjustments;
 use DocHamsterModules\Jahresabschluss\Books;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -164,4 +170,46 @@ it('asks for payments that may settle last year\'s debts instead of counting the
         ->and($lines[$tax->id])->toBeNull()
         ->and($lines[$later->id])->toBe('admin_expenses')
         ->and($books->year(2026)['rate_bp'])->toBe(Books::DEFAULT_RATE);
+});
+
+it('books the depreciation of assets by itself and splits a booking over lines (point 82)', function (): void {
+    $giro = BankAccount::query()->create(['name' => 'Giro', 'currency' => 'EUR']);
+    $rent = Transaction::query()->create(['bank_account_id' => $giro->id, 'booking_date' => '2026-03-01', 'amount_minor' => -300000, 'currency' => 'EUR',
+        'fingerprint' => bin2hex(random_bytes(6)), 'counterparty' => 'Vermieter Muster']);
+    $books = new Books($this->owner->org_id);
+    $books->saveOpening(2026, 'equipment', 900000);
+    $adjust = new Adjustments($this->owner->org_id);
+    $adjust->addAsset('Maschine', 900000, 2026, 3);
+    $adjust->addSplit($rent->id, 'receivables', 200000);
+
+    $r = $books->year(2026)['result'];
+    expect($r['pl']['depreciation'])->toBe(-300000)
+        ->and($r['assets']['equipment'])->toBe(600000)
+        ->and($r['assets']['receivables'])->toBe(200000)
+        ->and($r['pl']['admin_expenses'])->toBe(-100000);
+});
+
+it('lets an assistant propose a line and a year-end entry that only "Ja" applies (point 83)', function (): void {
+    $giro = BankAccount::query()->create(['name' => 'Giro', 'currency' => 'EUR']);
+    $paid = Transaction::query()->create(['bank_account_id' => $giro->id, 'booking_date' => '2026-04-01', 'amount_minor' => -50000, 'currency' => 'EUR',
+        'fingerprint' => bin2hex(random_bytes(6)), 'counterparty' => 'Lieferant Muster']);
+    $tools = app(ModuleConnections::class)->assistantTools;
+    expect(array_keys($tools))->toContain('jahresabschluss_rows', 'jahresabschluss_propose_line', 'jahresabschluss_propose_entry')
+        ->and(McpTools::definitions()['jahresabschluss_propose_line'][3])->toBe(AssistantAccess::PROPOSE_MODULES);
+
+    $rows = json_decode(($tools['jahresabschluss_rows']['handler'])(['year' => 2026])[1], true);
+    expect($rows['bookings'][0]['transaction_id'])->toBe($paid->id)->and($rows['bookings'][0]['line'])->toBe('admin_expenses');
+    expect(($tools['jahresabschluss_propose_line']['handler'])(['year' => 2026, 'transaction_id' => $paid->id, 'line' => 'payables', 'reason' => 'Rechnung vom Vorjahr.'])[0])->toBeFalse()
+        ->and(($tools['jahresabschluss_propose_entry']['handler'])(['year' => 2026, 'text' => 'Kaution', 'amount' => '200.00', 'debit' => 'revenue', 'credit' => 'payables', 'reason' => 'x'])[0])->toBeFalse()
+        ->and(($tools['jahresabschluss_propose_line']['handler'])(['transaction_id' => 'nope', 'line' => 'payables', 'reason' => 'x'])[0])->toBeTrue();
+
+    $books = new Books($this->owner->org_id);
+    expect(collect($books->year(2026)['rows'])->first()['line'])->toBe('admin_expenses')->and($books->entries(2026))->toBe([]);
+    $this->actingAs($this->owner->user);
+    foreach (Proposal::query()->oldest()->get() as $proposal) {
+        app(ProposalRunner::class)->accept($proposal);
+    }
+    expect(collect($books->year(2026)['rows'])->first()['line'])->toBe('payables')
+        ->and($books->entries(2026))->toHaveCount(1)
+        ->and((int) $books->entries(2026)[0]->amount_minor)->toBe(20000);
 });

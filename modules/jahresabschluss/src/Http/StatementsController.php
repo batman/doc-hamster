@@ -7,6 +7,7 @@ namespace DocHamsterModules\Jahresabschluss\Http;
 use App\Domain\Org\CurrentOrg;
 use App\Domain\Properties\PropertyValues;
 use App\Modules\ModuleRuntime;
+use DocHamsterModules\Jahresabschluss\Adjustments;
 use DocHamsterModules\Jahresabschluss\Books;
 use DocHamsterModules\Jahresabschluss\Lines;
 use DocHamsterModules\Jahresabschluss\Report;
@@ -17,7 +18,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View as ViewFactory;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -44,6 +44,7 @@ final class StatementsController
             'tags' => $books->tags(),
             'reasons' => $books->reasons(),
             'entries' => $books->entries($year),
+            'assets' => (new Adjustments($org->id()))->assets(),
             'nav' => 'm.jahresabschluss.settings',
         ]);
     }
@@ -148,10 +149,8 @@ final class StatementsController
         if ($amount === null || $amount <= 0) {
             return back()->withErrors(['amount' => __('m-jahresabschluss::texts.amount_invalid')])->withInput();
         }
-        DB::table('m_jahresabschluss_entries')->insert([
-            'id' => strtolower((string) Str::ulid()), 'org_id' => $org->id(), 'year' => (int) $data['year'], 'text' => (string) $data['text'],
-            'amount_minor' => $amount, 'debit' => (string) $data['debit'], 'credit' => (string) $data['credit'], 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        self::books($org);
+        (new Adjustments($org->id()))->addEntry((int) $data['year'], (string) $data['text'], $amount, (string) $data['debit'], (string) $data['credit']);
 
         return redirect()->route('m.jahresabschluss.settings', ['year' => $data['year']])->with('status', __('m-jahresabschluss::texts.saved'));
     }
@@ -171,7 +170,7 @@ final class StatementsController
         $year = self::year($request);
         $data = $books->year($year);
         $path = tempnam(sys_get_temp_dir(), 'fs');
-        Report::pdf((string) $path, $org->organization()->name, $year, $data['currency'], $data['result']);
+        Report::pdf((string) $path, $org->organization()->name, $year, $data['currency'], $data['result'], $data['prior']);
 
         return response()->download((string) $path, 'Financial_statements_'.$year.'_draft.pdf', ['Cache-Control' => 'no-store'])->deleteFileAfterSend();
     }

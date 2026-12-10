@@ -52,3 +52,31 @@ it('reads figures as statements write them and finds nothing in other texts', fu
         ->and(StatementReader::minor('-'))->toBe(0)
         ->and(StatementReader::read('Rechnung Nr. 4711 Betrag 12,00 EUR'))->toBeNull();
 });
+
+it('reads the statement of profit or loss for the column of the year before (point 82, A186)', function (): void {
+    $text = <<<'TXT'
+    MUSTER LTD
+    STATEMENT OF PROFIT OR LOSS
+    Year ended 31 December 2030
+    Note   2030   2029
+    €   €
+    Revenue   5   90,000   80,000
+    Gross profit   90,000   80,000
+    Administration expenses   6   (12,500)   (9,000)
+    Operating profit   7   77,500   71,000
+    Finance costs   8   (250)   (100)
+    Net finance costs   (250)   (100)
+    Profit before tax   77,250   70,900
+    Tax   9   (7,725)   (7,090)
+    Net profit for the year   69,525   63,810
+    MUSTER LTD
+    STATEMENT OF FINANCIAL POSITION
+    ASSETS
+    Cash at bank and in hand   15   4,250   3,000
+    TXT;
+
+    expect(StatementReader::profitOrLoss($text))->toBe(['year' => 2030, 'values' => [
+        'revenue' => 9000000, 'admin_expenses' => -1250000, 'finance_costs' => -25000, 'before_tax' => 7725000,
+        'tax_expense' => -772500, 'profit' => 6952500,
+    ]]);
+});

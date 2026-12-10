@@ -18,6 +18,9 @@ final class Report
 
     private const float RIGHT = 539.0;
 
+    /** A186: how far left of the year's column the column of the year before ends. */
+    private const float PRIOR = 120.0;
+
     /** "12,345.67"; a negative amount in brackets "(1,234.56)", as statements show it. */
     public static function amount(int $minor): string
     {
@@ -26,9 +29,16 @@ final class Report
         return $minor < 0 ? '('.$text.')' : $text;
     }
 
-    /** @param  array<string, mixed>  $r */
-    public static function pdf(string $path, string $company, int $year, string $currency, array $r): void
+    /** @var array<string, int> A186: the column of the year before (keyed as Prior::build gives them), empty = none */
+    private static array $prior = [];
+
+    /**
+     * @param  array<string, mixed>  $r
+     * @param  array<string, int>  $prior
+     */
+    public static function pdf(string $path, string $company, int $year, string $currency, array $r, array $prior = []): void
     {
+        self::$prior = $prior;
         $writer = new PdfWriter($path);
         $end = '31 December '.$year;
 
@@ -42,44 +52,44 @@ final class Report
         $writer->page($c);
 
         $c = self::page($company, 'Statement of profit or loss for the year ended '.$end);
-        $y = 130.0;
+        $y = self::years($c, 130.0, $year, isset($prior['revenue']));
         $pl = $r['pl'];
-        $y = self::row($c, $y, 'Revenue', $pl['revenue']);
-        $y = self::row($c, $y, 'Cost of sales', $pl['cost_of_sales']);
-        $y = self::row($c, $y, 'Gross profit', $r['gross_profit'], true);
+        $y = self::row($c, $y, 'Revenue', $pl['revenue'], key: 'revenue');
+        $y = self::row($c, $y, 'Cost of sales', $pl['cost_of_sales'], key: 'cost_of_sales');
+        $y = self::row($c, $y, 'Gross profit', $r['gross_profit'], true, key: 'gross_profit');
         foreach (['other_income', 'admin_expenses', 'depreciation', 'finance_costs'] as $line) {
-            $y = self::row($c, $y, Lines::english($line), $pl[$line]);
+            $y = self::row($c, $y, Lines::english($line), $pl[$line], key: $line);
         }
         $open = $r['not_assigned'];
         foreach (['in' => 'Not yet assigned (money in)', 'out' => 'Not yet assigned (money out)'] as $side => $label) {
             $y = $open[$side] !== 0 ? self::row($c, $y, $label, $open[$side]) : $y;
         }
-        $y = self::row($c, $y, 'Profit/(loss) before tax', $r['before_tax'], true);
-        $y = self::row($c, $y, 'Tax'.($r['tax_estimated'] > 0 ? ' (estimate)' : ''), $pl['tax_expense']);
-        $y = self::row($c, $y, 'Net profit/(loss) for the year', $r['profit'], true, true);
+        $y = self::row($c, $y, 'Profit/(loss) before tax', $r['before_tax'], true, key: 'before_tax');
+        $y = self::row($c, $y, 'Tax'.($r['tax_estimated'] > 0 ? ' (estimate)' : ''), $pl['tax_expense'], key: 'tax_expense');
+        $y = self::row($c, $y, 'Net profit/(loss) for the year', $r['profit'], true, true, key: 'profit');
         if ($r['checks']['unassigned'] > 0) {
             $c->text(self::LEFT, $y + 10, $r['checks']['unassigned'].' bookings are not assigned yet: the profit leaves them out.', 9.5, true, PdfCanvas::RED);
         }
         $writer->page($c);
 
         $c = self::page($company, 'Statement of financial position as at '.$end);
-        $y = 130.0;
+        $y = self::years($c, 130.0, $year, isset($prior['total_assets']));
         $c->text(self::LEFT, $y, 'ASSETS', 9.5, true);
         $y += 18;
         foreach ($r['assets'] as $line => $value) {
-            $y = $value !== 0 ? self::row($c, $y, Lines::english($line), $value) : $y;
+            $y = $value !== 0 || ($prior['asset:'.$line] ?? 0) !== 0 ? self::row($c, $y, Lines::english($line), $value, key: 'asset:'.$line) : $y;
         }
-        $y = self::row($c, $y, 'Total assets', $r['total_assets'], true, true) + 10;
+        $y = self::row($c, $y, 'Total assets', $r['total_assets'], true, true, key: 'total_assets') + 10;
         $c->text(self::LEFT, $y, 'EQUITY AND LIABILITIES', 9.5, true);
         $y += 18;
-        $y = self::row($c, $y, 'Share capital', $r['share_capital']);
-        $y = self::row($c, $y, 'Retained earnings', $r['equity_changes']['closing']);
-        $y = self::row($c, $y, 'Total equity', $r['total_equity'], true);
+        $y = self::row($c, $y, 'Share capital', $r['share_capital'], key: 'share_capital');
+        $y = self::row($c, $y, 'Retained earnings', $r['equity_changes']['closing'], key: 'retained_earnings');
+        $y = self::row($c, $y, 'Total equity', $r['total_equity'], true, key: 'total_equity');
         foreach ($r['liabilities'] as $line => $value) {
-            $y = $value !== 0 ? self::row($c, $y, Lines::english($line), $value) : $y;
+            $y = $value !== 0 || ($prior['liability:'.$line] ?? 0) !== 0 ? self::row($c, $y, Lines::english($line), $value, key: 'liability:'.$line) : $y;
         }
-        $y = self::row($c, $y, 'Total liabilities', $r['total_liabilities'], true);
-        self::row($c, $y, 'Total equity and liabilities', $r['total_equity_liabilities'], true, true);
+        $y = self::row($c, $y, 'Total liabilities', $r['total_liabilities'], true, key: 'total_liabilities');
+        self::row($c, $y, 'Total equity and liabilities', $r['total_equity_liabilities'], true, true, key: 'total_equity_liabilities');
         $writer->page($c);
 
         $c = self::page($company, 'Statement of changes in equity for the year ended '.$end);
@@ -139,16 +149,31 @@ final class Report
         return $c;
     }
 
-    private static function row(PdfCanvas $c, float $y, string $label, int $minor, bool $bold = false, bool $double = false): float
+    /** A186: the year above each column; the column of the year before only when its figures are known. */
+    private static function years(PdfCanvas $c, float $y, int $year, bool $prior): float
     {
-        if ($bold) {
-            $c->line(self::RIGHT - 110, $y - 12, self::RIGHT, $y - 12, 0.6, PdfCanvas::BLACK);
+        $c->textRight(self::RIGHT, $y, (string) $year, 9.5, true);
+        if ($prior) {
+            $c->textRight(self::RIGHT - self::PRIOR, $y, (string) ($year - 1), 9.5, true, PdfCanvas::MUTED);
         }
+
+        return $y + 20;
+    }
+
+    private static function row(PdfCanvas $c, float $y, string $label, int $minor, bool $bold = false, bool $double = false, ?string $key = null): float
+    {
+        $prior = $key !== null && isset(self::$prior[$key]) ? self::$prior[$key] : null;
+        $columns = $prior === null ? [[self::RIGHT, $minor]] : [[self::RIGHT, $minor], [self::RIGHT - self::PRIOR, $prior]];
         $c->text(self::LEFT, $y, $label, 10, $bold);
-        $c->textRight(self::RIGHT, $y, self::amount($minor), 10, $bold);
-        if ($double) {
-            $c->line(self::RIGHT - 110, $y + 4, self::RIGHT, $y + 4, 0.6, PdfCanvas::BLACK);
-            $c->line(self::RIGHT - 110, $y + 6, self::RIGHT, $y + 6, 0.6, PdfCanvas::BLACK);
+        foreach ($columns as $i => [$right, $value]) {
+            if ($bold) {
+                $c->line($right - 100, $y - 12, $right, $y - 12, 0.6, PdfCanvas::BLACK);
+            }
+            $c->textRight($right, $y, self::amount($value), 10, $bold, $i === 0 ? PdfCanvas::BLACK : PdfCanvas::MUTED);
+            if ($double) {
+                $c->line($right - 100, $y + 4, $right, $y + 4, 0.6, PdfCanvas::BLACK);
+                $c->line($right - 100, $y + 6, $right, $y + 6, 0.6, PdfCanvas::BLACK);
+            }
         }
 
         return $y + ($bold ? 24 : 18);

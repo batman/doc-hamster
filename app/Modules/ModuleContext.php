@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules;
 
+use App\Domain\Assistant\Proposal;
 use App\Domain\Banking\BankAccount;
 use App\Domain\Banking\Transaction;
 use App\Domain\Documents\Document;
 use App\Domain\Org\CurrentOrg;
 use App\Domain\Org\Role;
+use App\Http\Badges;
+use App\Http\Middleware\AuthenticateAccessKey;
 use App\Queue\QueueName;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -109,6 +112,57 @@ final class ModuleContext
     public function bookingAction(string $label, string $icon, string $route): void
     {
         $this->connections->bookingActions[] = ['module' => $this->key(), 'label' => $label, 'icon' => self::icon($icon), 'route' => $this->route($route)];
+    }
+
+    /**
+     * Point 83 (API level 3): a tool for the assistants at the MCP address, named "<key>_<name>". A read tool needs the
+     * assistant right "lesen", a propose tool also "Vorschläge für Module". The handler gets the arguments and answers
+     * [failed?, text]; it changes nothing itself – a propose tool files a proposal with propose().
+     *
+     * @param  array<string, mixed>  $schema  the JSON schema of the arguments
+     * @param  callable(array<string, mixed>): array{bool, string}  $handler
+     */
+    public function assistantTool(string $name, string $title, string $description, array $schema, bool $propose, callable $handler): void
+    {
+        $this->connections->assistantTools[$this->key().'_'.$name] = ['module' => $this->key(), 'title' => $title, 'description' => $description,
+            'schema' => $schema, 'propose' => $propose, 'handler' => $handler];
+    }
+
+    /**
+     * Point 83: a kind of proposal of this module ("m_<name>", at most 16 characters). The tile shows $label as the kind,
+     * $tile as its heading, the booking or document of the payload (transaction_id, document_id) and the lines $values
+     * gives; "Übernehmen" runs $apply as the person who clicks and shows what it answers. Only the owner sees them.
+     *
+     * @param  callable(array<string, mixed>): list<array{label: string, text: string}>  $values
+     * @param  callable(array<string, mixed>): string  $apply
+     */
+    public function proposalKind(string $name, string $label, string $tile, string $icon, callable $values, callable $apply): void
+    {
+        $kind = 'm_'.$name;
+        if (preg_match('/^m_[a-z0-9_]{1,14}$/', $kind) !== 1 || isset($this->connections->proposalKinds[$kind]) && $this->connections->proposalKinds[$kind]['module'] !== $this->key()) {
+            throw new ModuleRightMissing('Invalid proposal kind '.$name);
+        }
+        $this->connections->proposalKinds[$kind] = ['module' => $this->key(), 'label' => $label, 'tile' => $tile, 'icon' => self::icon($icon), 'values' => $values, 'apply' => $apply];
+    }
+
+    /**
+     * Point 83: files a proposal of one of this module's kinds for the calling assistant – the person decides under
+     * Vorschläge. The same proposal open twice is filed once.
+     *
+     * @param  array<string, string>  $payload
+     * @return array{string, bool} the proposal's id and whether it is new
+     */
+    public function propose(string $name, array $payload, string $reason, ?bool $sure): array
+    {
+        $kind = 'm_'.$name;
+        if (($this->connections->proposalKinds[$kind]['module'] ?? null) !== $this->key()) {
+            throw new ModuleRightMissing('Unknown proposal kind '.$name);
+        }
+        $key = request()->attributes->get(AuthenticateAccessKey::ATTRIBUTE);
+        [$proposal, $new] = Proposal::file($kind, $payload, $reason, $key?->name, $sure);
+        Badges::forget();
+
+        return [$proposal->id, $new];
     }
 
     /** Listen to a core event (ModuleApi::EVENTS); the event's right must be granted. */

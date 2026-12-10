@@ -6,6 +6,7 @@ namespace App\Domain\Assistant;
 
 use App\Domain\Org\BelongsToOrg;
 use App\Domain\Org\OrgScope;
+use App\Modules\ModuleConnections;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -82,6 +83,35 @@ final class Proposal extends Model
         self::FOLDER_CREATE => AssistantAccess::PROPOSE_FOLDERS, self::FOLDER_RENAME => AssistantAccess::PROPOSE_FOLDERS,
         self::FOLDER_MOVE => AssistantAccess::PROPOSE_FOLDERS, self::FOLDER_DELETE => AssistantAccess::PROPOSE_FOLDERS,
     ];
+
+    /** Point 83: the core kinds and those of the started modules ("m_…"), in this order on the page. */
+    /** @return list<string> */
+    public static function kinds(): array
+    {
+        return [...self::KINDS, ...array_keys(app(ModuleConnections::class)->proposalKinds)];
+    }
+
+    /**
+     * Point 83: a module's kind, null for the core's or when its module is not started.
+     *
+     * @return array{module: string, label: string, tile: string, icon: string, values: callable, apply: callable}|null
+     */
+    public static function module(string $kind): ?array
+    {
+        return str_starts_with($kind, 'm_') ? (app(ModuleConnections::class)->proposalKinds[$kind] ?? null) : null;
+    }
+
+    /** The kind's name (filter, Logbuch) – a module's from the module, a gone module's as "Modul". */
+    public static function label(string $kind): string
+    {
+        return str_starts_with($kind, 'm_') ? (self::module($kind)['label'] ?? (string) __('proposals.kinds.module')) : (string) __('proposals.kinds.'.$kind);
+    }
+
+    /** The tile's heading. */
+    public static function tile(string $kind): string
+    {
+        return str_starts_with($kind, 'm_') ? (self::module($kind)['tile'] ?? (string) __('proposals.kinds.module')) : (string) __('proposals.tile.'.$kind);
+    }
 
     /** The settings an assistant may propose to switch on. */
     public const SETTINGS = ['optimize_on'];

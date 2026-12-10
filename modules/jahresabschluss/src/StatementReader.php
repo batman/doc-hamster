@@ -39,6 +39,33 @@ final class StatementReader
         'tax payable' => 'tax_liability',
     ];
 
+    /** A186: the statement of profit or loss, for the column of the year before. Label start => line; null = left out. */
+    private const array PL_LABELS = [
+        'net finance' => null,
+        'total comprehensive' => null,
+        'other comprehensive' => null,
+        'operating profit' => null,
+        'operating loss' => null,
+        'gross profit' => null,
+        'revenue' => 'revenue',
+        'turnover' => 'revenue',
+        'cost of sales' => 'cost_of_sales',
+        'other operating income' => 'other_income',
+        'other income' => 'other_income',
+        'administration expenses' => 'admin_expenses',
+        'administrative expenses' => 'admin_expenses',
+        'depreciation' => 'depreciation',
+        'finance costs' => 'finance_costs',
+        'profit/(loss) before tax' => 'before_tax',
+        'profit before tax' => 'before_tax',
+        'loss before tax' => 'before_tax',
+        '(loss)/profit before tax' => 'before_tax',
+        'net profit' => 'profit',
+        'net loss' => 'profit',
+        'profit/(loss) for the year' => 'profit',
+        'tax' => 'tax_expense',
+    ];
+
     private const string NUMBER = '\(?-?\d{1,3}(?:[,.]\d{3})*(?:[.,]\d{1,2})?\)?|-|–';
 
     /**
@@ -46,7 +73,7 @@ final class StatementReader
      */
     public static function read(string $text): ?array
     {
-        $section = self::section($text);
+        $section = self::section($text, 'statement of financial position', '\bASSETS\b');
         if ($section === null) {
             return null;
         }
@@ -67,18 +94,51 @@ final class StatementReader
         return $values === [] ? null : ['year' => $year, 'values' => $values];
     }
 
-    /** From the heading that is followed by "ASSETS" to the next statement. */
-    private static function section(string $text): ?string
+    /**
+     * A186: the statement of profit or loss of the same text – revenue, the costs, profit before tax, tax and the net
+     * profit as printed (costs negative).
+     *
+     * @return array{year: int|null, values: array<string, int>}|null
+     */
+    public static function profitOrLoss(string $text): ?array
     {
-        if (preg_match_all('/statement of financial position/i', $text, $all, PREG_OFFSET_CAPTURE) === false) {
+        $section = self::section($text, 'statement of profit or loss', '\bRevenue\b|\bTurnover\b|\bexpenses\b');
+        if ($section === null) {
+            return null;
+        }
+        $year = preg_match('/31\s+December\s+(\d{4})/i', substr($section, 0, 300), $m) === 1 ? (int) $m[1] : null;
+        $values = [];
+        foreach (preg_split('/\R/u', $section) ?: [] as $raw) {
+            $row = self::row(trim($raw));
+            if ($row === null) {
+                continue;
+            }
+            $label = mb_strtolower(preg_replace('/\s+/u', ' ', $row[0]) ?? $row[0]);
+            foreach (self::PL_LABELS as $start => $line) {
+                if (str_starts_with($label, $start)) {
+                    if ($line !== null && ! isset($values[$line])) {
+                        $values[$line] = $row[1];
+                    }
+                    break;
+                }
+            }
+        }
+
+        return $values === [] ? null : ['year' => $year, 'values' => $values];
+    }
+
+    /** From the heading that is followed by its marker (e.g. "ASSETS") to the next statement. */
+    private static function section(string $text, string $heading, string $marker): ?string
+    {
+        if (preg_match_all('/'.$heading.'/i', $text, $all, PREG_OFFSET_CAPTURE) === false) {
             return null;
         }
         foreach ($all[0] as [, $offset]) {
             $rest = substr($text, (int) $offset);
-            if (preg_match('/\bASSETS\b/', substr($rest, 0, 400)) !== 1) {
+            if (preg_match('/'.$marker.'/', substr($rest, 0, 400)) !== 1) {
                 continue;
             }
-            $end = preg_match('/\n[^\n]*STATEMENT OF (?!FINANCIAL POSITION)/', $rest, $m, PREG_OFFSET_CAPTURE, 40) === 1 ? (int) $m[0][1] : strlen($rest);
+            $end = preg_match('/\n[^\n]*STATEMENT OF (?!'.strtoupper(substr($heading, 13)).')/', $rest, $m, PREG_OFFSET_CAPTURE, 40) === 1 ? (int) $m[0][1] : strlen($rest);
 
             return substr($rest, 0, $end);
         }
