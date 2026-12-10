@@ -2,7 +2,7 @@
     "key": "jahresabschluss",
     "name": "Jahresabschluss",
     "description": "Erstellt aus Ihren Buchungen und Belegen einen Entwurf des Jahresabschlusses auf Englisch (Financial Statements): Gewinn- und Verlustrechnung, Bilanz, Eigenkapital, Geldfluss und eine Steuerschätzung – gerechnet, nicht geraten, mit Prüfungen und einer Zahlenliste mit Belegverweisen.",
-    "version": "1.1.1",
+    "version": "1.1.2",
     "provider": "docHamster",
     "homepage": "https://github.com/batman/doc-hamster/tree/main/modules/jahresabschluss",
     "api": 1,

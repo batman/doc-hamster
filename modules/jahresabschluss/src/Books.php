@@ -192,6 +192,8 @@ final class Books
     {
         $documents = ModuleRuntime::context('jahresabschluss')->documents()
             ->where('ocr_text', 'like', '%tatement of financial position%')->where('ocr_text', 'like', '%31 December '.$year.'%')
+            // Only the advisor's statements: a saved draft of this module (it says so on its first page) is never read.
+            ->where('ocr_text', 'not like', '%computed by docHamster%')
             ->latest()->limit(10)->get(['id', 'title', 'ocr_text']);
         foreach ($documents as $document) {
             $read = StatementReader::read((string) $document->getAttribute('ocr_text'));

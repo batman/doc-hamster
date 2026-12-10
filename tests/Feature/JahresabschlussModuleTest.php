@@ -118,9 +118,15 @@ it('opens the year with last year\'s audited statements and shows it to a role w
     $statement->forceFill(['ocr_text' => "STATEMENT OF FINANCIAL POSITION\n31 December 2025\nASSETS\nCash at bank and in hand   15   3,000   -\n".
         "EQUITY AND LIABILITIES\nShare capital   16   1,000   1,000\nRetained earnings   1,500   -\nCurrent tax liabilities   18   500   -\n"])->save();
 
+    // A saved draft of the module itself is never taken, even when it is newer.
+    $draft = Document::query()->create(['uploaded_by' => $this->owner->user_id, 'title' => 'Entwurf 2025']);
+    $draft->forceFill(['ocr_text' => "A draft computed by docHamster from the bookings and receipts; not audited.\nSTATEMENT OF FINANCIAL POSITION\n31 December 2025\nASSETS\n".
+        "Cash at bank and in hand   9,999   -\nEQUITY AND LIABILITIES\nShare capital   7,777   -\n"])->save();
+
     $books = new Books($this->owner->org_id);
     $year = $books->year(2026);
     expect($year['opening_source'])->toBe('statement')
+        ->and($year['opening_document'])->toBe('Financial Statements 2025')
         ->and($year['result']['share_capital'])->toBe(100000)
         ->and($year['result']['liabilities']['tax_liability'])->toBe(50000)
         ->and($year['result']['checks']['opening'])->toBe(0);
