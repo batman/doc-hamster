@@ -49,4 +49,5 @@ return [
         'delete_text' => 'The key stops working at once. A program that uses it can no longer get in.',
         'deleted' => 'Key “:name” removed.',
     ],
+    'locale_note' => 'docHamster shows everything in it; receipt packs and exports for you come in this language too.',
 ];

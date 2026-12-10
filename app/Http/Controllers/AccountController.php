@@ -9,6 +9,7 @@ use App\Domain\Audit\AuditLog;
 use App\Domain\Auth\User;
 use App\Domain\Auth\UserSessions;
 use App\Domain\Org\CurrentOrg;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -38,6 +39,16 @@ final class AccountController
     public function password(Request $request, CurrentOrg $org): View
     {
         return $this->page($request, $org, (bool) $request->session()->get(self::ONETIME, false));
+    }
+
+    /** Point 73: the own language (app, receipt packs, export). The page comes back in it. */
+    public function locale(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['locale' => ['required', Rule::in(SetLocale::SUPPORTED)]]);
+        self::user($request)->forceFill(['locale' => $data['locale']])->save();
+        app()->setLocale($data['locale']);
+
+        return redirect()->route('account.show')->with('status', __('members.locale_saved'));
     }
 
     /** Click-to-edit of the display name; saves at once. */

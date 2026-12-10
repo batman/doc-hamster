@@ -70,7 +70,7 @@ final class ExportController
             'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d'), 'documents' => $documents->count(),
         ], ip: $request->ip());
 
-        return response()->download($target, sprintf('belege_%s_bis_%s.zip', $from->format('Y-m-d'), $to->format('Y-m-d')))
+        return response()->download($target, (string) __('exports.file_name', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]))
             ->deleteFileAfterSend();
     }
 }

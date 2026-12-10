@@ -13,6 +13,7 @@ use App\Domain\Org\CurrentOrg;
 use App\Domain\Org\Membership;
 use App\Domain\Org\OrgRole;
 use App\Domain\Org\Role;
+use App\Http\Middleware\SetLocale;
 use App\Http\ShownOnce;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -189,6 +190,17 @@ final class MemberController
         $audit->record($paused ? 'org.member_paused' : 'org.member_resumed', orgId: $org->id(), userId: $org->membership()->user_id, subject: $membership, ip: $request->ip());
 
         return $this->saved($request, $membership, (string) __($paused ? 'members.paused_done' : 'members.resumed'));
+    }
+
+    /** Point 73 (F33): the language of one person – the app, receipt packs and exports for them come in it. */
+    public function locale(Request $request, string $id, CurrentOrg $org, AuditLog $audit): JsonResponse|RedirectResponse
+    {
+        $data = $request->validate(['locale' => ['required', Rule::in(SetLocale::SUPPORTED)]]);
+        $membership = $this->other($id, $org);
+        $membership->user?->forceFill(['locale' => $data['locale']])->save();
+        $audit->record('org.member_locale', orgId: $org->id(), userId: $org->membership()->user_id, subject: $membership, meta: ['locale' => $data['locale']], ip: $request->ip());
+
+        return $this->saved($request, $membership, (string) __('members.locale_saved'));
     }
 
     private function saved(Request $request, Membership $membership, string $message): JsonResponse|RedirectResponse

@@ -233,6 +233,7 @@ Route::middleware(['auth', 'org'])->group(function (): void {
         Route::get('/', [AccountController::class, 'show'])->name('account.show');
         Route::post('name', [AccountController::class, 'name'])->name('account.name');
         Route::post('email', [AccountController::class, 'email'])->name('account.email');
+        Route::post('locale', [AccountController::class, 'locale'])->name('account.locale');
         // The redirect target after a sign-in with a one-time password (point 222.4).
         Route::get('password', [AccountController::class, 'password'])->name('account.password');
         Route::post('password', [AccountController::class, 'updatePassword'])->middleware('throttle:10,1')->name('account.password.update');
@@ -312,6 +313,8 @@ Route::middleware(['auth', 'org'])->group(function (): void {
         // Points 218, 223: "Zugang von / bis" and "Pausiert" of one person.
         Route::post('members/{id}/access', [MemberController::class, 'access'])->name('members.access');
         Route::post('members/{id}/pause', [MemberController::class, 'pause'])->name('members.pause');
+        // Point 73: the person's language – app, receipt packs and exports for them come in it.
+        Route::post('members/{id}/locale', [MemberController::class, 'locale'])->name('members.locale');
 
         Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
         Route::post('roles', [RoleController::class, 'store'])->name('roles.store');
@@ -469,6 +472,8 @@ Route::middleware(['auth', 'org'])->group(function (): void {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->middleware(['can:exports.create', 'can:documents.view_all', 'throttle:10,1', 'confirmed'])->name('store');
         Route::get('{id}/download', 'download')->name('download');
+        // Point 73 (A154): everything for the tax advisor in one ZIP – the pack, the originals, the list.
+        Route::get('{id}/bundle', 'bundle')->middleware('throttle:10,1')->name('bundle');
     });
     Route::post('documents/{id}/receipt-pack', DocumentPackController::class)->middleware('can:documents.edit')->name('documents.receipt-pack');
 });

@@ -52,4 +52,8 @@ return [
     'password_once' => 'Nur jetzt sichtbar. Geben Sie Benutzername und Passwort an :name weiter – bei der ersten Anmeldung legt :name ein eigenes Passwort fest.',
     'done' => 'Fertig',
     'open' => 'Öffnen',
+    // Point 73: the person's language.
+    'locale' => 'Sprache',
+    'locale_saved' => 'Sprache gespeichert.',
+    'locales' => ['de' => 'Deutsch', 'en' => 'English'],
 ];

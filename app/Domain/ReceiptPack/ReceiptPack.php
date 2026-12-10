@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int $version
  * @property list<string> $account_ids
  * @property string $status
+ * @property string $locale
  * @property int $progress
  * @property string|null $path
  * @property int|null $size
@@ -47,7 +48,7 @@ final class ReceiptPack extends Model
 
     public const string FAILED = 'failed';
 
-    protected $fillable = ['org_id', 'created_by', 'period_from', 'period_to', 'period_label', 'version', 'account_ids', 'status', 'progress', 'path', 'size', 'pages', 'summary', 'error', 'finished_at', 'downloaded_at'];
+    protected $fillable = ['org_id', 'created_by', 'period_from', 'period_to', 'period_label', 'version', 'account_ids', 'status', 'progress', 'path', 'size', 'pages', 'summary', 'error', 'finished_at', 'downloaded_at', 'locale'];
 
     /**
      * @return array<string, string>
@@ -88,22 +89,22 @@ final class ReceiptPack extends Model
      *
      * @param  list<string>  $accountIds
      */
-    public static function start(string $orgId, ?string $userId, PackPeriod $period, array $accountIds, string $status): self
+    public static function start(string $orgId, ?string $userId, PackPeriod $period, array $accountIds, string $status, string $locale = 'de'): self
     {
-        return DB::transaction(static function () use ($orgId, $userId, $period, $accountIds, $status): self {
+        return DB::transaction(static function () use ($orgId, $userId, $period, $accountIds, $status, $locale): self {
             $label = $period->label();
             self::ofOrg($orgId)->where('period_label', $label)->lockForUpdate()->get(['id']);
 
             return self::query()->create([
                 'org_id' => $orgId, 'created_by' => $userId, 'period_from' => $period->from->toDateString(), 'period_to' => $period->to->toDateString(),
-                'period_label' => $label, 'version' => self::nextVersion($orgId, $label), 'account_ids' => $accountIds, 'status' => $status,
+                'period_label' => $label, 'version' => self::nextVersion($orgId, $label), 'account_ids' => $accountIds, 'status' => $status, 'locale' => PackLanguage::valid($locale),
             ]);
         });
     }
 
     public function fileName(): string
     {
-        return PackPeriod::fileName($this->period_label, $this->version);
+        return PackPeriod::fileName($this->period_label, $this->version, $this->locale);
     }
 
     public function period(): PackPeriod

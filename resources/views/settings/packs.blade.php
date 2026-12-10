@@ -83,6 +83,19 @@
                 @foreach ($chosen as $id)
                     <input type="hidden" name="accounts[]" value="{{ $id }}">
                 @endforeach
+                {{-- Point 73: the pack's language, preselected with the one of the people it is for (F33). --}}
+                <div class="field">
+                    <label>{{ __('receipt_pack.language') }}</label>
+                    <span class="button-choice" data-choice>
+                        <input type="hidden" name="locale" value="{{ $language }}">
+                        <span class="switcher" role="group" aria-label="{{ __('receipt_pack.language') }}">
+                            @foreach (\App\Http\Middleware\SetLocale::SUPPORTED as $code)
+                                <button type="button" data-value="{{ $code }}" aria-pressed="{{ $language === $code ? 'true' : 'false' }}">{{ __('members.locales.'.$code) }}</button>
+                            @endforeach
+                        </span>
+                    </span>
+                    <small class="muted">{{ __('receipt_pack.language_note') }}</small>
+                </div>
                 <button type="submit"><x-icon name="file-type-pdf" />{{ __('receipt_pack.create') }}</button>
             </form>
         </section>
@@ -105,6 +118,7 @@
                     @endif
                     @if ($pack->isReady())
                         <a class="icon-button" href="{{ route('packs.download', $pack->id) }}" aria-label="{{ __('receipt_pack.download') }}: {{ $pack->fileName() }}" data-tooltip="{{ __('receipt_pack.download') }}"><x-icon name="download" />@if ($pack->downloaded_at === null && $pack->created_by === auth()->id())<span class="badge badge-alert">1</span>@endif</a>
+                        <a class="icon-button" href="{{ route('packs.bundle', $pack->id) }}" aria-label="{{ __('receipt_pack.bundle') }}" data-tooltip="{{ __('receipt_pack.bundle') }}"><x-icon name="briefcase" /></a>
                     @endif
                 </li>
             @empty

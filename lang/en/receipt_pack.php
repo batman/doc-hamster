@@ -87,4 +87,9 @@ return [
         'missing_none' => 'None – every booking has a receipt or needs none.',
         'not_shown_title' => 'Not included as a picture',
     ],
+    // Point 73: file names, the language of a pack and the one download for the tax advisor.
+    'language' => 'Language of the pack',
+    'language_note' => 'Preselected: the language of the people who may see receipt packs (e.g. the tax advisor).',
+    'bundle_suffix' => 'complete',
+    'bundle' => 'Everything for the tax advisor: receipt pack, all originals and the list as ZIP',
 ];

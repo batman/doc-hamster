@@ -21,6 +21,18 @@
         <p class="card-note">{{ __('account.name_note') }}@if ($user->username !== null) · {{ __('account.username', ['name' => $user->username]) }}@endif</p>
     </section>
 
+    {{-- Point 73: the own language – the app, receipt packs and exports come in it. --}}
+    <section class="card">
+        <h2 class="card-head"><x-icon name="language" />{{ __('members.locale') }}</h2>
+        <form method="post" action="{{ route('account.locale') }}" class="switcher" role="group" aria-label="{{ __('members.locale') }}">
+            @csrf
+            @foreach (\App\Http\Middleware\SetLocale::SUPPORTED as $code)
+                <button type="submit" name="locale" value="{{ $code }}" aria-pressed="{{ $user->locale === $code ? 'true' : 'false' }}">{{ __('members.locales.'.$code) }}</button>
+            @endforeach
+        </form>
+        <p class="card-note">{{ __('account.locale_note') }}</p>
+    </section>
+
     {{-- A144: the own e-mail address – allowed sender of the Mail-Eingang, and where answers to sent e-mails go. --}}
     <section class="card">
         <h2 class="card-head"><x-icon name="mail" />{{ __('account.email_title') }}</h2>

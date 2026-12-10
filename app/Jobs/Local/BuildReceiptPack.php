@@ -55,6 +55,9 @@ final class BuildReceiptPack implements ShouldQueue
         }
         $previous = $org->isSet() ? $org->membership() : null;
         $org->set($membership);
+        // Point 73: the pack is built in its own language (F33: the tax advisor's), whoever runs the job.
+        $locale = app()->getLocale();
+        app()->setLocale($pack->locale);
         $pack->forceFill(['status' => ReceiptPack::RUNNING, 'progress' => 0])->save();
         try {
             $last = 0;
@@ -69,6 +72,7 @@ final class BuildReceiptPack implements ShouldQueue
             report($e);
             $pack->forceFill(['status' => ReceiptPack::FAILED, 'error' => mb_substr($e->getMessage(), 0, 250), 'finished_at' => now()])->save();
         } finally {
+            app()->setLocale($locale);
             if ($previous !== null) {
                 $org->set($previous);
             } else {

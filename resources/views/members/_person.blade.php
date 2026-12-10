@@ -69,6 +69,24 @@
                         </form>
                     </span>
                 </li>
+                {{-- Point 73: the language – everything for this person (app, receipt packs, export) comes in it. --}}
+                <li class="prop-row">
+                    <span class="prop-name">{{ __('members.locale') }}</span>
+                    <span class="prop-value">
+                        <form method="post" action="{{ route('members.locale', $membership->id) }}" data-autosave>
+                            @csrf
+                            @php $locale = (string) ($user?->locale ?? 'de'); @endphp
+                            <span class="button-choice" data-choice>
+                                <input type="hidden" name="locale" value="{{ $locale }}">
+                                <span class="switcher" role="group" aria-label="{{ __('members.locale') }}">
+                                    @foreach (\App\Http\Middleware\SetLocale::SUPPORTED as $code)
+                                        <button type="button" data-value="{{ $code }}" aria-pressed="{{ $locale === $code ? 'true' : 'false' }}">{{ __('members.locales.'.$code) }}</button>
+                                    @endforeach
+                                </span>
+                            </span>
+                        </form>
+                    </span>
+                </li>
                 <li class="prop-row">
                     <span class="prop-name">{{ __('members.password') }}</span>
                     <span class="prop-value"><button type="button" class="button-link" data-dialog-open="person-reset-{{ $membership->id }}" data-tooltip="{{ __('members.new_password') }}"><x-icon name="refresh" />{{ __('members.new_password') }}</button></span>

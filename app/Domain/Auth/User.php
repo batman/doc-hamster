@@ -40,6 +40,9 @@ final class User extends Authenticatable
     /** Laravel reads the password from here instead of `password`. */
     protected $authPasswordName = 'password_hash';
 
+    /** The languages docHamster has texts for (point 73: also the language of a person). */
+    public const array LOCALES = ['de', 'en'];
+
     protected $fillable = ['username', 'email', 'display_name', 'locale', 'password_hash'];
 
     protected $hidden = ['password_hash'];

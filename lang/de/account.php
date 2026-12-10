@@ -49,4 +49,5 @@ return [
         'delete_text' => 'Der Schlüssel funktioniert ab sofort nicht mehr. Ein Programm, das ihn nutzt, kommt nicht mehr hinein.',
         'deleted' => 'Schlüssel „:name“ entfernt.',
     ],
+    'locale_note' => 'Darin zeigt docHamster alles an; Belegpakete und Exporte für dich kommen auch in dieser Sprache.',
 ];

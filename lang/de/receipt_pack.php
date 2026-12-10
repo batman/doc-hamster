@@ -87,4 +87,9 @@ return [
         'missing_none' => 'Keine – zu jeder Buchung liegt ein Beleg vor oder ist keiner nötig.',
         'not_shown_title' => 'Nicht als Bild enthalten',
     ],
+    // Point 73: file names, the language of a pack and the one download for the tax advisor.
+    'language' => 'Sprache des Pakets',
+    'language_note' => 'Vorgewählt: die Sprache der Personen, die Belegpakete sehen dürfen (z. B. Steuerberater).',
+    'bundle_suffix' => 'komplett',
+    'bundle' => 'Alles für den Steuerberater: Belegpaket, alle Originale und die Liste als ZIP',
 ];

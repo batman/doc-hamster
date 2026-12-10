@@ -63,8 +63,11 @@ final readonly class PackPeriod
         return $this->from->format('d.m.Y')." \u{2013} ".$this->to->format('d.m.Y');
     }
 
-    public static function fileName(string $label, int $version): string
+    private const array PREFIX = ['de' => 'Belegpaket', 'en' => 'Receipt_pack'];
+
+    /** Belegpaket_2026-Q3_v2.pdf; in English Receipt_pack_2026-Q3_v2.pdf (point 73). */
+    public static function fileName(string $label, int $version, string $locale = 'de'): string
     {
-        return 'Belegpaket_'.$label.'_v'.$version.'.pdf';
+        return (self::PREFIX[$locale] ?? self::PREFIX['de']).'_'.$label.'_v'.$version.'.pdf';
     }
 }

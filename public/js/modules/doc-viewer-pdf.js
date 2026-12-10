@@ -121,7 +121,8 @@
     const show = (frame, pdf, to) => {
         pdf.page = to;
         const st = states.get(frame);
-        if (st) { clearBox(st); st.s = 1; st.x = 0; st.y = 0; }
+        // Point 72: paging keeps the zoom and the position, so the same spot of the next page is in view.
+        if (st) clearBox(st);
         pdf.drawn = null;
         pdf.cap = null;
         showPages(frame, pdf);

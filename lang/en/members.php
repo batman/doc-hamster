@@ -52,4 +52,8 @@ return [
     'password_once' => 'Visible only now. Pass user name and password on to :name – at the first sign-in :name sets an own password.',
     'done' => 'Done',
     'open' => 'Open',
+    // Point 73: the person's language.
+    'locale' => 'Language',
+    'locale_saved' => 'Language saved.',
+    'locales' => ['de' => 'Deutsch', 'en' => 'English'],
 ];

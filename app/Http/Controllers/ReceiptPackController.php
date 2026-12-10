@@ -8,19 +8,23 @@ use App\Domain\Audit\AuditLog;
 use App\Domain\Banking\BankAccount;
 use App\Domain\Banking\Transaction;
 use App\Domain\Documents\Document;
+use App\Domain\Documents\ReceiptArchive;
 use App\Domain\Org\CurrentOrg;
 use App\Domain\Org\Permission;
 use App\Domain\ReceiptPack\PackBuilder;
 use App\Domain\ReceiptPack\PackContents;
+use App\Domain\ReceiptPack\PackLanguage;
 use App\Domain\ReceiptPack\PackPeriod;
 use App\Domain\ReceiptPack\ReceiptPack;
 use App\Http\Badges;
+use App\Http\Middleware\SetLocale;
 use App\Jobs\Local\BuildReceiptPack;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -50,6 +54,7 @@ final class ReceiptPackController
             'packs' => self::packs($org),
             'canCreate' => self::canCreate($org),
             'accountNames' => $accounts->pluck('name', 'id')->all(),
+            'language' => PackLanguage::default($org->id(), app()->getLocale()),
         ]);
     }
 
@@ -60,6 +65,7 @@ final class ReceiptPackController
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
             'accounts' => ['required', 'array', 'min:1'],
             'accounts.*' => ['string', Rule::in(BankAccount::query()->pluck('id')->all())],
+            'locale' => ['nullable', Rule::in(SetLocale::SUPPORTED)],
         ]);
         abort_unless(self::canCreate($org), 403);
         $period = PackPeriod::of($data['from'], $data['to']);
@@ -67,7 +73,7 @@ final class ReceiptPackController
         $accounts = array_values(array_unique($data['accounts']));
         $userId = $org->membership()->user_id;
         $background = self::count($period, $accounts) > PackBuilder::DIRECT_LIMIT;
-        $pack = ReceiptPack::start($org->id(), $userId, $period, $accounts, ReceiptPack::QUEUED);
+        $pack = ReceiptPack::start($org->id(), $userId, $period, $accounts, ReceiptPack::QUEUED, (string) ($data['locale'] ?? PackLanguage::default($org->id(), app()->getLocale())));
         $audit->record('pack.created', orgId: $org->id(), userId: $userId, subject: $pack, meta: ['period' => $pack->period_label, 'version' => $pack->version, 'accounts' => count($accounts), 'background' => $background], ip: $request->ip());
 
         if ($background) {
@@ -97,6 +103,36 @@ final class ReceiptPackController
         }
 
         return Storage::disk('local')->download((string) $pack->path, $pack->fileName(), ['Content-Type' => 'application/pdf', 'Cache-Control' => 'no-store']);
+    }
+
+    /**
+     * Point 73 (A154): "Alles für den Steuerberater" – one ZIP with the frozen pack PDF, the originals of every document
+     * frozen into it and index.csv, all in the pack's language.
+     */
+    public function bundle(Request $request, string $id, CurrentOrg $org, AuditLog $audit): Response
+    {
+        $pack = ReceiptPack::ofOrg($org->id())->whereKey($id)->firstOrFail();
+        abort_unless($pack->isReady() && $org->restriction()->allowsPack($pack), 404);
+        @set_time_limit(300);
+        $documents = Document::query()->whereIn('id', $pack->documentIds() ?? [])
+            ->with(['files', 'tags', 'matches.transaction', 'properties'])
+            ->orderByRaw(Document::dateSql('doc').' asc')->oldest()->get();
+        $dir = storage_path('app/private/exports');
+        if (! is_dir($dir)) {
+            mkdir($dir, 0700, true);
+        }
+        $target = $dir.'/'.strtolower((string) Str::ulid()).'.zip';
+        $name = substr($pack->fileName(), 0, -4).'_'.__('receipt_pack.bundle_suffix', [], $pack->locale).'.zip';
+        $previous = app()->getLocale();
+        app()->setLocale($pack->locale);
+        try {
+            ReceiptArchive::write($documents, $target, null, [$pack->fileName() => Storage::disk('local')->path((string) $pack->path)]);
+        } finally {
+            app()->setLocale($previous);
+        }
+        $audit->record('pack.bundle_downloaded', orgId: $org->id(), userId: $org->membership()->user_id, subject: $pack, meta: ['file' => $name, 'documents' => $documents->count()], ip: $request->ip());
+
+        return response()->download($target, $name, ['Cache-Control' => 'no-store'])->deleteFileAfterSend();
     }
 
     /**

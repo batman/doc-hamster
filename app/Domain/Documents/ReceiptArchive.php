@@ -25,8 +25,9 @@ final class ReceiptArchive
     /**
      * @param  Collection<int, Document>  $documents
      * @param  iterable<Property>|null  $properties  the property columns; null = the active ones of the organisation
+     * @param  array<string, string>  $extra  more files at the top of the ZIP, name => path (point 73: the receipt pack)
      */
-    public static function write(Collection $documents, string $target, ?iterable $properties = null): void
+    public static function write(Collection $documents, string $target, ?iterable $properties = null, array $extra = []): void
     {
         $properties = collect($properties ?? Property::ordered(true))->values();
         $format = new PropertyValues;
@@ -41,7 +42,14 @@ final class ReceiptArchive
             throw new RuntimeException('Could not create the index.');
         }
         fwrite($index, "\xEF\xBB\xBF");
-        fputcsv($index, ['Belegdatum', 'Titel', 'Datei', 'Typ', 'Größe (Bytes)', 'SHA-256', 'Tags', 'Buchung', 'Buchungsnotiz', ...$properties->map(static fn (Property $p): string => self::safeCell($p->name))->all()], ';', '"', '');
+        foreach ($extra as $name => $path) {
+            if (is_file($path)) {
+                $zip->addFile($path, $name);
+                $zip->setCompressionName($name, ZipArchive::CM_STORE);
+            }
+        }
+        // Point 73: the column heads in the language of the person it is for.
+        fputcsv($index, [...array_values((array) __('exports.csv')), ...$properties->map(static fn (Property $p): string => self::safeCell(self::columnName($p)))->all()], ';', '"', '');
 
         foreach ($documents as $document) {
             $values = $document->properties->keyBy('property_id');
@@ -64,7 +72,7 @@ final class ReceiptArchive
                 fputcsv($index, [
                     $document->dateBy('doc')->format('d.m.Y'),
                     self::safeCell($document->title),
-                    $found ? $name : 'Datei fehlt',
+                    $found ? $name : (string) __('exports.file_missing'),
                     $file->mime,
                     (string) $file->size,
                     $file->sha256,
@@ -83,6 +91,17 @@ final class ReceiptArchive
         if (! $zip->close()) {
             throw new RuntimeException('Could not write the ZIP file.');
         }
+    }
+
+    /** Point 73: a built-in property keeps its name in the reader's language unless it was renamed. */
+    private static function columnName(Property $property): string
+    {
+        $key = 'properties.defaults.'.$property->key;
+        if ($property->key === null || ! in_array($property->name, [__($key, [], 'de'), __($key, [], 'en')], true)) {
+            return $property->name;
+        }
+
+        return (string) __($key);
     }
 
     /** The linked bank transactions, without the purpose: that can hold more than this receipt. */
@@ -113,7 +132,7 @@ final class ReceiptArchive
 
         $date = $document->dateBy('doc');
 
-        return sprintf('belege/%s/%s_%s_%s.%s', $date->format('Y-m'), $date->format('Y-m-d'), $safe, Str::lower(substr($file->id, -6)), $extension);
+        return sprintf('%s/%s/%s_%s_%s.%s', __('exports.folder'), $date->format('Y-m'), $date->format('Y-m-d'), $safe, Str::lower(substr($file->id, -6)), $extension);
     }
 
     /** File names come from users; a leading = + - @ would run as a formula in Excel. */
