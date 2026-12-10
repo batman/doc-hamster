@@ -40,6 +40,9 @@ final class ModuleInstaller
         if (! $manifest->fits()) {
             throw new RuntimeException(__('modules.api_mismatch', ['api' => $manifest->api, 'ours' => ModuleApi::VERSION]));
         }
+        if ($manifest->needsNewerCore()) {
+            throw new RuntimeException(__('modules.needs_core', ['name' => $manifest->name]));
+        }
         if (array_diff($manifest->rights, $granted) !== []) {
             throw new RuntimeException(__('modules.new_rights'));
         }
@@ -68,6 +71,7 @@ final class ModuleInstaller
         }
         rename($fresh, $target);
         File::deleteDirectory($target.'.old');
+        self::forgetCompiledPhp($target);
 
         $public = public_path('modules/'.$manifest->key);
         File::deleteDirectory($public);
@@ -139,6 +143,23 @@ final class ModuleInstaller
             throw $e;
         } finally {
             $zip->close();
+        }
+    }
+
+    /**
+     * The server's OPcache may keep the old module's PHP files under the same paths (D-040: no timestamp check on some
+     * hosts) – the new views then met the old Module.php and its routes ("Route [m.jahresabschluss.mark] not
+     * defined"). Every PHP file of the module is dropped from the cache at once.
+     */
+    private static function forgetCompiledPhp(string $dir): void
+    {
+        if (! function_exists('opcache_invalidate')) {
+            return;
+        }
+        foreach (File::allFiles($dir) as $file) {
+            if ($file->getExtension() === 'php') {
+                @opcache_invalidate($file->getPathname(), true);
+            }
         }
     }
 }

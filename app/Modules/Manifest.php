@@ -12,7 +12,7 @@ use InvalidArgumentException;
  * release and inside the zip. Everything a person sees before installing comes from here; everything is checked.
  *
  * {"key": "kassenbuch", "name": "Kassenbuch", "description": "…", "version": "1.2.0", "provider": "Max Mustermann",
- *  "homepage": "https://github.com/example/dochamster-kassenbuch", "api": 1, "rights": ["documents_read"],
+ *  "homepage": "https://github.com/example/dochamster-kassenbuch", "api": 1, "api_level": 2, "rights": ["documents_read"],
  *  "zip_sha256": "…"}   (zip_sha256 only in the release asset, written by the template's release workflow)
  */
 final readonly class Manifest
@@ -28,6 +28,7 @@ final readonly class Manifest
         public int $api,
         public array $rights,
         public ?string $zipSha256,
+        public int $level = 1,
     ) {}
 
     /**
@@ -56,7 +57,8 @@ final readonly class Manifest
         $sha = is_string($data['zip_sha256'] ?? null) && preg_match('/^[a-f0-9]{64}$/', $data['zip_sha256']) === 1 ? $data['zip_sha256'] : null;
 
         return new self($key, $text('name', 60), $text('description', 300), $version, $text('provider', 80), $homepage,
-            is_int($data['api'] ?? null) ? $data['api'] : 0, array_values(array_unique(array_map('strval', $rights))), $sha);
+            is_int($data['api'] ?? null) ? $data['api'] : 0, array_values(array_unique(array_map('strval', $rights))), $sha,
+            is_int($data['api_level'] ?? null) && $data['api_level'] > 0 ? $data['api_level'] : 1);
     }
 
     /** The only namespace the module's classes may live in, so it can never replace a class of docHamster. */
@@ -82,10 +84,21 @@ final readonly class Manifest
         return $this->api === ModuleApi::VERSION;
     }
 
+    /** Point 79 (A174): the module uses something only a newer docHamster offers. */
+    public function needsNewerCore(): bool
+    {
+        return self::tooNew($this->level);
+    }
+
+    public static function tooNew(int $level): bool
+    {
+        return $level > ModuleApi::LEVEL;
+    }
+
     /** @return array<string, mixed> */
     public function toArray(): array
     {
         return ['key' => $this->key, 'name' => $this->name, 'description' => $this->description, 'version' => $this->version, 'provider' => $this->provider,
-            'homepage' => $this->homepage, 'api' => $this->api, 'rights' => $this->rights, 'zip_sha256' => $this->zipSha256];
+            'homepage' => $this->homepage, 'api' => $this->api, 'api_level' => $this->level, 'rights' => $this->rights, 'zip_sha256' => $this->zipSha256];
     }
 }

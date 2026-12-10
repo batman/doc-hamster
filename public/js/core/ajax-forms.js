@@ -11,6 +11,11 @@
             fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: { Accept: 'application/json' } })
                 .then(response => (response.ok ? response.json() : Promise.reject(response)))
                 .then(data => {
+                    // Point 80 (A176): something else on the page changed too (a newer module) – draw it all again.
+                    if (data.reload) {
+                        window.location.reload();
+                        return;
+                    }
                     target.innerHTML = data.html;
                     target.dispatchEvent(new Event('change', { bubbles: true }));
                 })

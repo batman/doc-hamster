@@ -80,10 +80,14 @@ final class UpdateController
         $rows = $this->rows(true, $latest, $branches);
         // D-041, F16: the same click asks each installed module's project for its newest version (shown in the list).
         $modules = app(InstalledModules::class);
+        $moduleNews = false;
         foreach ($modules->all() as $key => $entry) {
             try {
                 $found = app(ModuleSource::class)->find($entry['source']);
-                $modules->remember((string) $key, ['version' => $found->version, 'rights' => $found->rights]);
+                $modules->remember((string) $key, ['version' => $found->version, 'rights' => $found->rights, 'level' => $found->level]);
+                // Point 80 (A176): a newer module than shown so far – the page draws itself again, so the Module card shows it.
+                $moduleNews = $moduleNews || (version_compare($found->version, (string) ($entry['manifest']['version'] ?? ''), '>')
+                    && ($entry['latest']['version'] ?? null) !== $found->version);
             } catch (Throwable) {
                 continue;
             }
@@ -93,7 +97,7 @@ final class UpdateController
 
         return $this->answer($request, ['rows' => $rows, 'failed' => false], fn () => back()
             ->with('updates.versions', $rows)
-            ->with('status', $newer ? null : __('updates.up_to_date')));
+            ->with('status', $newer ? null : __('updates.up_to_date')), $moduleNews);
     }
 
     /**
@@ -285,9 +289,9 @@ final class UpdateController
      * @param  array<string, mixed>  $data
      * @param  callable(): RedirectResponse  $fallback
      */
-    private function answer(Request $request, array $data, callable $fallback): JsonResponse|RedirectResponse
+    private function answer(Request $request, array $data, callable $fallback, bool $reload = false): JsonResponse|RedirectResponse
     {
-        return $request->expectsJson() ? response()->json(['html' => view('updates._versions', $data + ['supported' => $this->supported($request)])->render()]) : $fallback();
+        return $request->expectsJson() ? response()->json(['html' => view('updates._versions', $data + ['supported' => $this->supported($request)])->render(), 'reload' => $reload]) : $fallback();
     }
 
     /**

@@ -34,7 +34,7 @@ final class InstalledModules
         return $this->root().'/'.$key;
     }
 
-    /** @return array<string, array{manifest: array<string, mixed>, source: string, rights: list<string>, enabled: bool, error: ?string, installed_at: string, latest: ?array{version: string, rights: list<string>}}> */
+    /** @return array<string, array{manifest: array<string, mixed>, source: string, rights: list<string>, enabled: bool, error: ?string, installed_at: string, latest: ?array{version: string, rights: list<string>, level?: int}}> */
     public function all(): array
     {
         $file = $this->root().'/installed.json';
@@ -43,7 +43,7 @@ final class InstalledModules
         return is_array($data) ? $data : [];
     }
 
-    /** @return array{manifest: array<string, mixed>, source: string, rights: list<string>, enabled: bool, error: ?string, installed_at: string, latest: ?array{version: string, rights: list<string>}}|null */
+    /** @return array{manifest: array<string, mixed>, source: string, rights: list<string>, enabled: bool, error: ?string, installed_at: string, latest: ?array{version: string, rights: list<string>, level?: int}}|null */
     public function find(string $key): ?array
     {
         return $this->all()[$key] ?? null;
@@ -81,7 +81,7 @@ final class InstalledModules
         $this->change($key, ['enabled' => true, 'error' => null]);
     }
 
-    /** @param  array{version: string, rights: list<string>}|null  $latest */
+    /** @param  array{version: string, rights: list<string>, level?: int}|null  $latest */
     public function remember(string $key, ?array $latest): void
     {
         $this->change($key, ['latest' => $latest]);

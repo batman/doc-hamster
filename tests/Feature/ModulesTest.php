@@ -6,6 +6,7 @@ use App\Domain\Org\Membership;
 use App\Jobs\Net\ModuleSource;
 use App\Modules\InstalledModules;
 use App\Modules\Manifest;
+use App\Modules\ModuleApi;
 use App\Modules\ModuleConnections;
 use App\Modules\ModuleInstaller;
 use App\Modules\ModuleLoader;
@@ -110,4 +111,13 @@ it('switches a module off when it no longer fits or throws, and docHamster keeps
     app(ModuleLoader::class)->boot();
     expect($modules->find('leer')['enabled'])->toBeFalse()
         ->and($modules->find('leer')['error'])->toContain('Startklasse');
+});
+
+it('refuses a module that needs a newer docHamster and says so (point 79)', function (): void {
+    $manifest = Manifest::from(['key' => 'muster', 'name' => 'Muster', 'description' => 'Ein Muster', 'version' => '1.0.0',
+        'provider' => 'Max Mustermann', 'api' => ModuleApi::VERSION, 'api_level' => ModuleApi::LEVEL + 1, 'rights' => []]);
+
+    expect($manifest->needsNewerCore())->toBeTrue()
+        ->and(fn () => app(ModuleInstaller::class)->agreed($manifest, 'muster', []))
+        ->toThrow(RuntimeException::class, 'neueres docHamster');
 });

@@ -21,6 +21,8 @@ return [
     'accept' => 'I have read the notice and allow these rights.',
     'installed' => '“:name” :version is installed.',
     'failed' => 'That did not work: :reason Nothing was changed.',
+    'needs_core' => ':name needs a newer docHamster: update docHamster first (card “Versions”), then install it.',
+    'needs_core_update' => 'Version :version needs a newer docHamster. Please update docHamster first (card “Versions”), then the module.',
     'update' => 'Update',
     'update_title' => 'Update “:name” to :version?',
     'update_text' => 'The new version is loaded from GitHub and checked.',

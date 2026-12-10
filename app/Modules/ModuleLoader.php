@@ -35,6 +35,11 @@ final class ModuleLoader
 
                 continue;
             }
+            if ($manifest->needsNewerCore()) {
+                $this->installed->switchOff($manifest->key, __('modules.needs_core', ['name' => $manifest->name]));
+
+                continue;
+            }
             try {
                 $this->start($manifest, $entry['rights']);
             } catch (Throwable $e) {

@@ -36,6 +36,7 @@ public/…                    CSS, JS, images – served at /modules/<key>/…
 | `version` | `MAJOR.MINOR.PATCH`; the release tag is `v<version>`. |
 | `homepage` | `https://…` of the project (optional). |
 | `api` | The docHamster module interface it is built for: **1**. A module whose `api` does not fit is refused or switched off. |
+| `api_level` | Optional, default 1: the lowest level of the interface the module uses (`ModuleApi::LEVEL`; 2 = `roleRight`, `can`, the check of `menuEntry`). A docHamster below it does not install the module and tells the owner to update docHamster first. |
 | `rights` | What it needs, a subset of: `documents_read`, `documents_write`, `bookings_read`, `bookings_write`, `network`. Ask for as little as possible – the owner sees every right before installing; a new right in an update is asked again. |
 
 The release workflow adds `zip_sha256` to the published copy; docHamster refuses a zip that does not match it.

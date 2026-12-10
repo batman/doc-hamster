@@ -21,6 +21,8 @@ return [
     'accept' => 'Ich habe den Hinweis gelesen und erlaube diese Rechte.',
     'installed' => '„:name“ :version ist installiert.',
     'failed' => 'Das hat nicht geklappt: :reason Es wurde nichts verändert.',
+    'needs_core' => 'Dieses Modul braucht ein neueres docHamster: :name lässt sich erst installieren, wenn Sie docHamster aktualisiert haben (Karte „Versionen“).',
+    'needs_core_update' => 'Version :version braucht ein neueres docHamster. Bitte zuerst docHamster aktualisieren (Karte „Versionen“), dann das Modul.',
     'update' => 'Aktualisieren',
     'update_title' => '„:name“ auf :version aktualisieren?',
     'update_text' => 'Die neue Version wird von GitHub geladen und geprüft.',

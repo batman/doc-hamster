@@ -16,6 +16,8 @@
             @php
                 $m = $entry['manifest'];
                 $newer = ($entry['latest']['version'] ?? null) !== null && version_compare($entry['latest']['version'], (string) $m['version'], '>');
+                // Point 79 (A174): the newer version needs a newer docHamster – no button, a hint instead.
+                $blocked = $newer && \App\Modules\Manifest::tooNew((int) ($entry['latest']['level'] ?? 1));
             @endphp
             <li class="pick-row is-static">
                 <span class="row-icon"><x-icon name="puzzle" /></span>
@@ -23,14 +25,16 @@
                     <strong>{{ $m['name'] }}</strong>
                     <small>{{ __('modules.by', ['provider' => $m['provider'], 'version' => $m['version']]) }} · {{ $entry['rights'] === [] ? __('modules.granted_none') : __('modules.granted', ['rights' => $rightNames($entry['rights'])]) }}</small>
                     @if ($entry['error'])<small class="error">{{ $entry['error'] }}</small>@endif
+                    @if ($blocked)<small class="error">{{ __('modules.needs_core_update', ['version' => $entry['latest']['version']]) }}</small>@endif
                 </span>
                 @if ($newer)<span class="pill pill-new">{{ __('modules.available') }}</span>@endif
+                {{-- Point 80 (A175): the same button as "Aktualisieren" at a version of docHamster. --}}
+                @if ($newer && ! $blocked && $manage)
+                    <button type="button" class="button-small" data-dialog-open="module-update-{{ $key }}">{{ __('modules.update') }}</button>
+                @endif
                 <span @class(['pill', 'pill-ok' => $entry['enabled'], 'pill-warning' => ! $entry['enabled'] && $entry['error']])>{{ __($entry['enabled'] ? 'modules.pill_on' : ($entry['error'] ? 'modules.pill_error' : 'modules.pill_off')) }}</span>
                 @if ($manage)
                     <span class="row-actions">
-                        @if ($newer)
-                            <button type="button" class="control-button" data-dialog-open="module-update-{{ $key }}" aria-label="{{ __('modules.update') }}" data-tooltip="{{ __('modules.update') }}"><x-icon name="refresh" /></button>
-                        @endif
                         <form method="post" action="{{ route('modules.toggle', $key) }}">
                             @csrf
                             <button type="submit" class="control-button" aria-label="{{ __($entry['enabled'] ? 'modules.off' : 'modules.on') }}" data-tooltip="{{ __($entry['enabled'] ? 'modules.off' : 'modules.on') }}"><x-icon name="power" /></button>
@@ -87,6 +91,8 @@
                         </span>
                         @if (isset($installed[$hit['manifest']['key']]))
                             <span class="pill pill-ok">{{ __('updates.installed_badge') }}</span>
+                        @elseif (\App\Modules\Manifest::tooNew((int) ($hit['manifest']['api_level'] ?? 1)))
+                            <small class="error">{{ __('modules.needs_core', ['name' => $hit['manifest']['name']]) }}</small>
                         @else
                             <button type="button" class="button-small" data-dialog-open="module-install-{{ $i }}"><x-icon name="download" />{{ __('modules.install') }}</button>
                         @endif
