@@ -81,7 +81,11 @@ final class Sync
     {
         self::$running = true;
         try {
-            return $this->fetchAll();
+            $total = $this->fetchAll();
+            // A182: currency exchanges that came in with their sides swapped are put right after every sync.
+            Exchanges::repair();
+
+            return $total;
         } finally {
             self::$running = false;
         }
