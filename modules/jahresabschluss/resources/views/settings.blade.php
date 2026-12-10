@@ -12,7 +12,8 @@
     $amount = static fn (int $minor): string => \DocHamsterModules\Jahresabschluss\Report::amount($minor);
     $autoRows = array_values(array_filter($data['rows'], static fn (array $row): bool => $row['auto']));
     // Big incomings first – capital and loans most likely sit there (A169).
-    usort($autoRows, static fn (array $a, array $b): int => [$b['booking']->amount_minor > 0, abs($b['booking']->amount_minor)] <=> [$a['booking']->amount_minor > 0, abs($a['booking']->amount_minor)]);
+    // A181: the asked ones (no line yet) on top, then big incomings first – capital and loans most likely sit there (A169).
+    usort($autoRows, static fn (array $a, array $b): int => [$b['line'] === null, $b['booking']->amount_minor > 0, abs($b['booking']->amount_minor)] <=> [$a['line'] === null, $a['booking']->amount_minor > 0, abs($a['booking']->amount_minor)]);
     $unclear = $data['result']['checks']['unclear'];
     $rate = $data['rate_bp'];
 @endphp
@@ -37,12 +38,18 @@
                 @foreach ($autoRows as $row)
                     @php($b = $row['booking'])
                     <li class="figure-row">
-                        <span class="figure-name">{{ $b->booking_date->format('d.m.Y') }} · {{ $b->counterparty ?? $b->purpose ?? '–' }} · <span @class(['row-amount', 'is-income' => $b->amount_minor > 0])>{{ $b->signedAmount() }}</span></span>
-                        @include('m-jahresabschluss::_mark', ['id' => $b->id, 'line' => $row['line'], 'on' => $row['nd']])
+                        <span class="figure-name">{{ $b->booking_date->format('d.m.Y') }} · {{ $b->counterparty ?? $b->purpose ?? '–' }} · <span @class(['row-amount', 'is-income' => $b->amount_minor > 0])>{{ $b->signedAmount() }}</span>
+                            @if ($row['line'] === null)<small class="error">{{ __('m-jahresabschluss::texts.ask_note') }}</small>@endif</span>
+                        @if ($row['line'] !== null)
+                            @include('m-jahresabschluss::_mark', ['id' => $b->id, 'line' => $row['line'], 'on' => $row['nd']])
+                        @endif
                         <form method="post" action="{{ route('m.jahresabschluss.choose') }}" data-autosave>
                             @csrf
                             <input type="hidden" name="subject_id" value="{{ $b->id }}">
                             <select name="line" aria-label="{{ __('m-jahresabschluss::texts.choose') }}">
+                                @if ($row['line'] === null)
+                                    <option value="" selected disabled>{{ __('m-jahresabschluss::texts.ask') }}</option>
+                                @endif
                                 @foreach ($bookable as $line)
                                     <option value="{{ $line }}" @selected($row['line'] === $line)>{{ $lineName($line) }}</option>
                                 @endforeach

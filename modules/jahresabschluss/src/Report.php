@@ -116,6 +116,7 @@ final class Report
             ['Cash agrees with the bank balances', $k['cash'] === 0],
             ['Every booking has a line ('.$k['unassigned'].' open)', $k['unassigned'] === 0],
             ['Every company receipt paid privately is clear ('.$k['unclear'].' open)', $k['unclear'] === 0],
+            ['A tax rate is set for the year', ($k['rate'] ?? 0) === 0],
         ] as [$text, $ok]) {
             $c->mark(self::LEFT, $y, $ok);
             $c->text(self::LEFT + 18, $y, $text, 10, false, $ok ? PdfCanvas::BLACK : PdfCanvas::RED);

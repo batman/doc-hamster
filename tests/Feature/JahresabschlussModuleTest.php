@@ -101,8 +101,8 @@ it('builds the year from bookings, tags, own transfers and privately paid receip
     $books->choose($open->id, 'finance_costs');
     $books->choose($unclear->id, Books::NONE);
     $r = $books->year(2026)['result'];
-    expect($r['checks'])->toBe(['opening' => 0, 'balance' => 0, 'transfers' => 0, 'unassigned' => 0, 'unclear' => 0, 'cash' => 0])
-        ->and($r['profit'])->toBe(500000 - 124590 - 3000);
+    expect($r['checks'])->toBe(['opening' => 0, 'balance' => 0, 'transfers' => 0, 'unassigned' => 0, 'unclear' => 0, 'cash' => 0, 'rate' => 0])
+        ->and($r['before_tax'])->toBe(500000 - 124590 - 3000);
 
     $this->actingAs($this->owner->user);
     $this->get('/m/jahresabschluss/settings?year=2026')->assertOk()->assertSee('Jahresabschluss 2026');
@@ -141,4 +141,27 @@ it('opens the year with last year\'s audited statements and shows it to a role w
     $this->get('/m/jahresabschluss/settings?year=2026')->assertForbidden();
     $role->update(['rights' => ['view_all']]);
     $this->get('/m/jahresabschluss?year=2026')->assertForbidden();
+});
+
+it('asks for payments that may settle last year\'s debts instead of counting them as expenses (point 82)', function (): void {
+    $giro = BankAccount::query()->create(['name' => 'Giro', 'currency' => 'EUR']);
+    $booking = static fn (string $date, int $amount, array $more = []): Transaction => Transaction::query()->create(
+        ['bank_account_id' => $giro->id, 'booking_date' => $date, 'amount_minor' => $amount, 'currency' => 'EUR', 'fingerprint' => bin2hex(random_bytes(6))] + $more);
+    $books = new Books($this->owner->org_id);
+    $books->saveOpening(2026, 'payables', 300000);
+    $books->saveOpening(2026, 'tax_liability', 50000);
+
+    $invoice = Document::query()->create(['uploaded_by' => $this->owner->user_id, 'title' => 'Rechnung Dezember', 'doc_date' => '2025-12-15']);
+    $paid = $booking('2026-05-10', -40000, ['counterparty' => 'Lieferant Muster']);
+    TransactionMatch::query()->create(['transaction_id' => $paid->id, 'document_id' => $invoice->id, 'state' => TransactionMatch::CONFIRMED]);
+    $early = $booking('2026-01-20', -120000, ['counterparty' => 'Kanzlei Beispiel']);
+    $tax = $booking('2026-08-13', -50000, ['counterparty' => 'Beispiel Consulting', 'purpose' => 'Company provisional payment']);
+    $later = $booking('2026-06-02', -9900, ['counterparty' => 'Buerobedarf Muster']);
+
+    $lines = collect($books->year(2026)['rows'])->mapWithKeys(static fn (array $r): array => [$r['booking']->id => $r['line']]);
+    expect($lines[$paid->id])->toBe('payables')
+        ->and($lines[$early->id])->toBeNull()
+        ->and($lines[$tax->id])->toBeNull()
+        ->and($lines[$later->id])->toBe('admin_expenses')
+        ->and($books->year(2026)['rate_bp'])->toBe(Books::DEFAULT_RATE);
 });

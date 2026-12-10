@@ -30,6 +30,11 @@ final class Books
 {
     public const NONE = 'none';
 
+    public const DEFAULT_RATE = 1500;
+
+    /** A181: a payment out that may settle last year's tax – asked, never taken as an expense by itself. */
+    private const TAX_WORDS = '/\b(tax|provisional|vat|steuer|φόρ\w*|tfa)\b/iu';
+
     public function __construct(public readonly string $orgId) {}
 
     /** @return array{rate_bp: int, currency: string} */
@@ -37,7 +42,8 @@ final class Books
     {
         $row = DB::table('m_jahresabschluss_settings')->where('org_id', $this->orgId)->first();
 
-        return ['rate_bp' => (int) ($row->rate_bp ?? 0), 'currency' => (string) ($row->currency ?? 'EUR')];
+        // Point 82 (A180): Cyprus corporation tax, 15 % from 2026, until the owner sets another rate.
+        return ['rate_bp' => (int) ($row->rate_bp ?? self::DEFAULT_RATE), 'currency' => (string) ($row->currency ?? 'EUR')];
     }
 
     /** @param  array{rate_bp?: int, currency?: string}  $values */
@@ -268,9 +274,13 @@ final class Books
             $rows[] = ['booking' => $t, 'line' => $line === self::NONE ? null : $line, 'documents' => $documents, 'auto' => false, 'nd' => $flag];
         }
         $rows = self::pairTransfers($rows);
+        // A181: what the company still owed at the start of the year (last year's statements) – a payment that may settle
+        // it is asked (no line by itself) instead of counted as a new expense.
+        $owed = ['payables' => ($openings['payables'] ?? 0) + ($openings['accruals'] ?? 0) > 0, 'tax' => ($openings['tax_liability'] ?? 0) > 0,
+            'from' => $from, 'creditors' => ($openings['payables'] ?? 0) > 0 ? $this->creditors($year - 1) : []];
         foreach ($rows as $i => $row) {
             if ($row['line'] === null) {
-                $rows[$i]['line'] = self::byItself($row['booking']);
+                $rows[$i]['line'] = self::byItself($row['booking'], $row['documents'], $owed);
                 $rows[$i]['auto'] = true;
             }
         }
@@ -300,19 +310,79 @@ final class Books
         $entries = array_map(static fn (object $e): array => ['amount' => (int) $e->amount_minor, 'debit' => (string) $e->debit, 'credit' => (string) $e->credit], $this->entries($year));
         $rate = $this->rate($year);
         $result = Ledger::compute($openings, $cashOpening, $bookings, $private, $entries, $rate, $bankClosing);
+        // A180: without a tax rate the tax would silently be 0 – a red check instead.
+        $result['checks']['rate'] = $rate > 0 ? 0 : 1;
 
         return ['result' => $result, 'rate_bp' => $rate, 'opening_source' => $opening['source'], 'opening_document' => $opening['document'], 'openings' => $openings, 'rows' => $rows, 'receipts' => $receipts, 'foreign' => $foreign, 'accounts' => $accounts, 'currency' => $settings['currency']];
     }
 
     /** A169: the line of a booking nobody gave one – to look through on the page. */
-    private static function byItself(Transaction $booking): string
+    /**
+     * A169, A181: the line a booking gets by itself, or null where it may settle last year's debts and is asked instead:
+     * a payment for invoices of last year settles the payables; a payment that reads like tax, one to a sender of last
+     * year's unpaid invoices, or one in the first three months without an invoice of this year is asked.
+     *
+     * @param  iterable<Document>  $documents
+     * @param  array{payables: bool, tax: bool, from: Carbon, creditors: list<string>}  $owed
+     */
+    private static function byItself(Transaction $booking, iterable $documents, array $owed): ?string
     {
-        return match (true) {
-            $booking->nature() === 'fee' => 'finance_costs',
-            $booking->nature() === 'own' => 'transfer',
-            $booking->amount_minor >= 0 => 'revenue',
-            default => 'admin_expenses',
-        };
+        if ($booking->nature() === 'fee') {
+            return 'finance_costs';
+        }
+        if ($booking->nature() === 'own') {
+            return 'transfer';
+        }
+        if ($booking->amount_minor >= 0) {
+            return 'revenue';
+        }
+        $dates = collect($documents)->map(static fn (Document $d): ?Carbon => $d->doc_date);
+        if ($owed['payables'] && $dates->isNotEmpty() && $dates->every(static fn (?Carbon $d): bool => $d !== null && $d->lt($owed['from']))) {
+            return 'payables';
+        }
+        $words = $booking->counterparty.' '.$booking->purpose;
+        if ($owed['tax'] && preg_match(self::TAX_WORDS, $words) === 1) {
+            return null;
+        }
+        if ($owed['payables']) {
+            $name = self::name((string) $booking->counterparty) ?: self::name((string) $booking->purpose);
+            foreach ($owed['creditors'] as $creditor) {
+                if ($name !== '' && (str_starts_with($creditor, substr($name, 0, 10)) || str_contains($name, substr($creditor, 0, 10)))) {
+                    return null;
+                }
+            }
+            $thisYear = $dates->contains(static fn (?Carbon $d): bool => $d !== null && $d->gte($owed['from']));
+            if (! $thisYear && Carbon::parse($booking->booking_date)->lt($owed['from']->copy()->addMonths(3))) {
+                return null;
+            }
+        }
+
+        return 'admin_expenses';
+    }
+
+    /** Letters and digits only, lower case – "AGP Audit & Consulting" and "agp audit consulting serv" meet. */
+    private static function name(string $text): string
+    {
+        $text = (string) preg_replace('/^(an|von|to|from)\s+/iu', '', trim($text));
+
+        return mb_strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', '', $text));
+    }
+
+    /**
+     * A181: the senders of last year's invoices no booking of last year paid – the company may still owe them.
+     *
+     * @return list<string>
+     */
+    private function creditors(int $year): array
+    {
+        $names = ModuleRuntime::context('jahresabschluss')->documents()->whereYear('doc_date', $year)
+            ->whereDoesntHave('matches', static fn ($q) => $q->where('state', TransactionMatch::CONFIRMED)
+                ->whereHas('transaction', static fn ($t) => $t->whereYear('booking_date', '<=', $year)))
+            ->with('properties.property')->limit(500)->get()
+            ->map(static fn (Document $d): string => self::name((string) $d->properties->first(static fn (DocumentProperty $p): bool => $p->property->key === 'sender')?->value_text))
+            ->filter(static fn (string $n): bool => strlen($n) >= 6)->unique()->all();
+
+        return array_values(array_map('strval', $names));
     }
 
     /**

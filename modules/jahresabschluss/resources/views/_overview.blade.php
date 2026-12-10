@@ -17,13 +17,15 @@
     </div>
     <h3>{{ __('m-jahresabschluss::texts.checks') }}</h3>
     <ul class="figure-list">
-        @foreach (['opening', 'balance', 'transfers', 'cash', 'unassigned', 'unclear'] as $check)
+        @foreach (['opening', 'balance', 'transfers', 'cash', 'unassigned', 'unclear', 'rate'] as $check)
             @php($value = $r['checks'][$check])
             <li class="figure-row">
                 <span class="figure-name">{{ __('m-jahresabschluss::texts.check.'.$check) }}</span>
                 <span>
                     @if ($value === 0)
                         <span class="pill pill-ok">OK</span>
+                    @elseif ($check === 'rate')
+                        <span class="pill pill-warning">{{ __('m-jahresabschluss::texts.rate_missing') }}</span>
                     @elseif (in_array($check, ['unassigned', 'unclear', 'cash'], true))
                         <span class="pill pill-warning">{{ __('m-jahresabschluss::texts.open', ['count' => $value]) }}</span>
                     @else
