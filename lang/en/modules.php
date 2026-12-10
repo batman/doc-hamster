@@ -5,13 +5,13 @@ declare(strict_types=1);
 // D-041: modules – separate code from GitHub, installed by the owner on the Software page.
 return [
     'add_title' => 'Add a module',
-    'add_text' => 'Enter the GitHub address of a module, for example https://github.com/example/dochamster-module. docHamster asks GitHub only when you click.',
+    'add_text' => 'Enter the GitHub address of a module, for example https://github.com/example/dochamster-module. docHamster asks GitHub when you click “Search”.',
     'address' => 'GitHub address',
     'find' => 'Search',
-    'partners' => 'Show partner modules',
-    'partners_text' => 'Modules of partners who build good modules – from docHamster\'s public list.',
+    'partners' => 'Load suggested modules again',
+    'partners_text' => 'Modules of docHamster and its partners – from docHamster\'s public list, fetched when you click the round arrows above.',
     'no_partners' => 'The partner list is still empty.',
-    'found' => 'Found',
+    'found' => 'Suggested modules',
     'by' => 'by :provider · version :version',
     'install' => 'Install',
     'install_title' => 'Install “:name”?',

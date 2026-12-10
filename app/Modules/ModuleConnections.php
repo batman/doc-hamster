@@ -24,6 +24,9 @@ final class ModuleConnections
     /** @var list<array{module: string, label: string, icon: string, route: string, when: callable|null}> */
     public array $documentActions = [];
 
+    /** @var array<string, string> point 77: module rights for the Rollen page, "m:<key>:<name>" => label */
+    public array $roleRights = [];
+
     /** @var list<array{module: string, label: string, icon: string, route: string}> */
     public array $bookingActions = [];
 

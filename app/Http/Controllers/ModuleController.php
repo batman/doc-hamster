@@ -13,6 +13,7 @@ use App\Modules\Manifest;
 use App\Modules\ModuleInstaller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 use Throwable;
 
@@ -43,7 +44,28 @@ final class ModuleController
         return $this->back();
     }
 
-    /** "Partner-Module anzeigen" (F20): the modules of the public partner list. */
+    /**
+     * Point 76 (A163): the suggested modules as last fetched – kept until the next click on the round arrow (no stale
+     * list per session any more). Opening the page never asks GitHub (D-020).
+     *
+     * @return list<array{source: string, manifest: array<string, mixed>}>
+     */
+    public static function suggested(): array
+    {
+        $list = Cache::get('modules.partners');
+        $found = [];
+        foreach (is_array($list) ? $list : [] as $hit) {
+            if (is_array($hit) && is_string($hit['source'] ?? null) && is_array($hit['manifest'] ?? null)) {
+                /** @var array<string, mixed> $manifest */
+                $manifest = $hit['manifest'];
+                $found[] = ['source' => $hit['source'], 'manifest' => $manifest];
+            }
+        }
+
+        return $found;
+    }
+
+    /** "Vorgeschlagene Module neu laden" (A162): asks GitHub for the partner list again. */
     public function partners(Request $request, ModuleSource $source): RedirectResponse
     {
         try {
@@ -51,13 +73,10 @@ final class ModuleController
         } catch (RuntimeException $e) {
             return $this->back(error: $e->getMessage());
         }
+        Cache::forever('modules.partners', $found);
+        $request->session()->forget('modules.found');
 
-        if ($found === []) {
-            return $this->back(status: __('modules.no_partners'));
-        }
-        $request->session()->put('modules.found', $found);
-
-        return $this->back();
+        return $found === [] ? $this->back(status: __('modules.no_partners')) : $this->back();
     }
 
     public function install(Request $request, AuditLog $audit, CurrentOrg $org): RedirectResponse

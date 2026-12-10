@@ -1,7 +1,8 @@
 {{-- One role of the Rollen page (points 215, 216, 223): head (name, "N Personen · rights", pills) and the body that opens. --}}
 @php
     $restriction = $role->restriction();
-    $short = collect($role->rights)->map(fn (string $r): string => (string) __('roles.short.'.$r))->implode(', ');
+    $moduleRights ??= app(\App\Modules\ModuleConnections::class)->roleRights;
+    $short = collect($role->rights)->map(fn (string $r): ?string => str_starts_with($r, 'm:') ? ($moduleRights[$r] ?? null) : (string) __('roles.short.'.$r))->filter()->implode(', ');
     $ticked = $restriction->folderIds ?? [];
     $openPath = [];
     foreach ($ticked as $tick) {
@@ -49,6 +50,15 @@
                     @endforeach
                 </fieldset>
             @endforeach
+            {{-- Point 77: rights that installed modules bring along. --}}
+            @if ($moduleRights !== [])
+                <fieldset>
+                    <legend>{{ __('roles.groups.modules') }}</legend>
+                    @foreach ($moduleRights as $key => $label)
+                        <label><input type="checkbox" name="rights[]" value="{{ $key }}" @checked(in_array($key, $role->rights, true))> {{ $label }}</label>
+                    @endforeach
+                </fieldset>
+            @endif
             <noscript><button type="submit" class="button-small">{{ __('roles.saved') }}</button></noscript>
         </form>
 

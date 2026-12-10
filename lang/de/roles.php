@@ -13,7 +13,7 @@ return [
     'create' => 'Rolle anlegen',
     'created' => 'Rolle „:name“ angelegt.',
     'rights_title' => 'Das darf diese Rolle',
-    'groups' => ['documents' => 'Dokumente', 'bank' => 'Bank', 'export' => 'Export', 'system' => 'System'],
+    'groups' => ['modules' => 'Module', 'documents' => 'Dokumente', 'bank' => 'Bank', 'export' => 'Export', 'system' => 'System'],
     'rights' => [
         'upload' => 'Dokumente hochladen',
         'view_all' => 'Alle Dokumente sehen (sonst nur die eigenen)',

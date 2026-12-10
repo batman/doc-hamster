@@ -6,6 +6,7 @@ namespace DocHamsterModules\Jahresabschluss\Http;
 
 use App\Domain\Org\CurrentOrg;
 use App\Domain\Properties\PropertyValues;
+use App\Modules\ModuleRuntime;
 use DocHamsterModules\Jahresabschluss\Books;
 use DocHamsterModules\Jahresabschluss\Lines;
 use DocHamsterModules\Jahresabschluss\Report;
@@ -25,6 +26,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Point 74: Einstellungen → Module → Jahresabschluss – the year's draft statements at any time (preview), the open
  * points, and everything that decides them: lines for Gründe/tags, single bookings and receipts, opening balances,
  * year-end entries and the tax rate. Every change saves at once and draws the page again. Only the owner.
+ * Point 77: whoever has the role right "Jahresabschluss ansehen" opens it from the main menu – to look and download.
  */
 final class StatementsController
 {
@@ -38,26 +40,60 @@ final class StatementsController
             'data' => $books->year($year),
             'settings' => $books->settings(),
             'rules' => $books->rules(),
+            'marked' => $books->nonDeductible(),
             'tags' => $books->tags(),
             'reasons' => $books->reasons(),
-            'openings' => $books->openings($year),
             'entries' => $books->entries($year),
+            'nav' => 'm.jahresabschluss.settings',
         ]);
+    }
+
+    /** Point 77: the read-only window from the main menu. */
+    public function view(Request $request, CurrentOrg $org): View
+    {
+        $books = self::reader($org);
+        $year = self::year($request);
+
+        return ViewFactory::file(ViewFactory::getFinder()->find('m-jahresabschluss::window'), [
+            'year' => $year,
+            'data' => $books->year($year),
+            'nav' => 'm.jahresabschluss.view',
+        ]);
+    }
+
+    /** A170: "nicht abzugsfähig" for a Grund/tag or for one booking or receipt. */
+    public function mark(Request $request, CurrentOrg $org): JsonResponse|RedirectResponse
+    {
+        $data = $request->validate([
+            'kind' => ['nullable', Rule::in(['tag', 'reason'])],
+            'subject_id' => ['required', 'string', 'size:26'],
+            'line' => ['nullable', Rule::in(Lines::BOOKABLE)],
+        ]);
+        $books = self::books($org);
+        $id = strtolower((string) $data['subject_id']);
+        if (isset($data['kind'])) {
+            $books->markRule((string) $data['kind'], $id, $request->boolean('nd'));
+        } else {
+            $books->mark($id, (string) ($data['line'] ?? 'admin_expenses'), $request->boolean('nd'));
+        }
+
+        return self::saved($request);
     }
 
     public function settings(Request $request, CurrentOrg $org): JsonResponse|RedirectResponse
     {
-        $data = $request->validate(['rate' => ['nullable', 'string', 'max:10'], 'currency' => ['nullable', 'string', 'size:3']]);
-        $values = [];
+        $data = $request->validate(['rate' => ['nullable', 'string', 'max:10'], 'currency' => ['nullable', 'string', 'size:3'], 'year' => ['nullable', 'integer', 'between:2000,2100']]);
+        $books = self::books($org);
         if (array_key_exists('rate', $data)) {
             $rate = str_replace(',', '.', trim((string) $data['rate']));
             abort_unless($rate === '' || (is_numeric($rate) && (float) $rate >= 0 && (float) $rate <= 100), 422);
-            $values['rate_bp'] = (int) round((float) $rate * 100);
+            $bp = (int) round((float) $rate * 100);
+            // A171: the rate of the year shown; without a year it is the general one.
+            isset($data['year']) ? $books->saveRate((int) $data['year'], $bp) : $books->saveSettings(['rate_bp' => $bp]);
         }
         if (isset($data['currency'])) {
-            $values['currency'] = strtoupper((string) $data['currency']);
+            $books->saveSettings(['currency' => strtoupper((string) $data['currency'])]);
         }
-        self::books($org)->saveSettings($values);
 
         return self::saved($request);
     }
@@ -131,7 +167,7 @@ final class StatementsController
 
     public function pdf(Request $request, CurrentOrg $org): Response
     {
-        $books = self::books($org);
+        $books = self::reader($org);
         $year = self::year($request);
         $data = $books->year($year);
         $path = tempnam(sys_get_temp_dir(), 'fs');
@@ -143,7 +179,7 @@ final class StatementsController
     /** A159: the number list – every booking and receipt with its line and the receipts behind it. */
     public function csv(Request $request, CurrentOrg $org): StreamedResponse
     {
-        $data = self::books($org)->year($year = self::year($request));
+        $data = self::reader($org)->year($year = self::year($request));
         $accounts = $data['accounts']->pluck('name', 'id')->all();
 
         return response()->streamDownload(static function () use ($data, $accounts): void {
@@ -152,12 +188,13 @@ final class StatementsController
                 return;
             }
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Date', 'Account', 'Counterparty', 'Purpose', 'Amount', 'Currency', 'Line', 'Receipts', 'Receipt ids'], ';');
+            fputcsv($out, ['Date', 'Account', 'Counterparty', 'Purpose', 'Amount', 'Currency', 'Line', 'Assigned', 'Not deductible', 'Receipts', 'Receipt ids'], ';');
             foreach ($data['rows'] as $row) {
                 $b = $row['booking'];
                 fputcsv($out, [
                     $b->booking_date->format('Y-m-d'), $accounts[$b->bank_account_id] ?? '', self::cell((string) $b->counterparty), self::cell((string) $b->purpose),
                     number_format($b->amount_minor / 100, 2, '.', ''), $b->currency, $row['line'] !== null ? Lines::english($row['line']) : 'NOT ASSIGNED',
+                    $row['auto'] ? 'automatically' : 'by hand', $row['nd'] ? 'yes' : '',
                     self::cell($row['documents']->pluck('title')->implode(' | ')), $row['documents']->pluck('id')->implode(' '),
                 ], ';');
             }
@@ -165,7 +202,7 @@ final class StatementsController
                 $d = $row['document'];
                 fputcsv($out, [
                     $d->doc_date?->format('Y-m-d') ?? '', 'Paid by the director', '', '', $row['amount'] === null ? '' : number_format(-$row['amount'] / 100, 2, '.', ''),
-                    $data['currency'], $row['line'] !== null ? Lines::english($row['line']) : 'UNCLEAR', self::cell($d->title), $d->id,
+                    $data['currency'], $row['line'] !== null ? Lines::english($row['line']) : 'UNCLEAR', 'by hand', $row['nd'] ? 'yes' : '', self::cell($d->title), $d->id,
                 ], ';');
             }
             fclose($out);
@@ -175,6 +212,13 @@ final class StatementsController
     private static function books(CurrentOrg $org): Books
     {
         abort_unless(Gate::allows('modules.manage'), 403);
+
+        return new Books($org->id());
+    }
+
+    private static function reader(CurrentOrg $org): Books
+    {
+        abort_unless(ModuleRuntime::context('jahresabschluss')->can('view'), 403);
 
         return new Books($org->id());
     }

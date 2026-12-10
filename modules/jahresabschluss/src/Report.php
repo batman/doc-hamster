@@ -50,9 +50,16 @@ final class Report
         foreach (['other_income', 'admin_expenses', 'depreciation', 'finance_costs'] as $line) {
             $y = self::row($c, $y, Lines::english($line), $pl[$line]);
         }
+        $open = $r['not_assigned'];
+        foreach (['in' => 'Not yet assigned (money in)', 'out' => 'Not yet assigned (money out)'] as $side => $label) {
+            $y = $open[$side] !== 0 ? self::row($c, $y, $label, $open[$side]) : $y;
+        }
         $y = self::row($c, $y, 'Profit/(loss) before tax', $r['before_tax'], true);
         $y = self::row($c, $y, 'Tax'.($r['tax_estimated'] > 0 ? ' (estimate)' : ''), $pl['tax_expense']);
-        self::row($c, $y, 'Net profit/(loss) for the year', $r['profit'], true, true);
+        $y = self::row($c, $y, 'Net profit/(loss) for the year', $r['profit'], true, true);
+        if ($r['checks']['unassigned'] > 0) {
+            $c->text(self::LEFT, $y + 10, $r['checks']['unassigned'].' bookings are not assigned yet: the profit leaves them out.', 9.5, true, PdfCanvas::RED);
+        }
         $writer->page($c);
 
         $c = self::page($company, 'Statement of financial position as at '.$end);
@@ -115,7 +122,7 @@ final class Report
             $y += 20;
         }
         if ($r['tax_estimated'] > 0) {
-            $c->text(self::LEFT, $y + 14, 'Tax is an estimate: profit before tax x the rate set in docHamster. Still to pay: '.$currency.' '.self::amount($r['tax_due']).'.', 9, false, PdfCanvas::MUTED);
+            $c->text(self::LEFT, $y + 14, 'Tax is an estimate: (profit before tax + expenses not deductible: '.self::amount($r['non_deductible']).') x the rate. Still to pay: '.$currency.' '.self::amount($r['tax_due']).'.', 9, false, PdfCanvas::MUTED);
         }
         $writer->page($c);
         $writer->finish();

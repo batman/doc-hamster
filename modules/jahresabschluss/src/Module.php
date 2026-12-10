@@ -20,7 +20,9 @@ final class Module implements DocHamsterModule
     {
         $context->routes(static function (): void {
             Route::controller(StatementsController::class)->group(static function (): void {
+                Route::get('/', 'view')->name('view');
                 Route::get('settings', 'show')->name('settings');
+                Route::post('settings/mark', 'mark')->name('mark');
                 Route::post('settings/rate', 'settings')->name('rate');
                 Route::post('settings/rule', 'rule')->name('rule');
                 Route::post('settings/choose', 'choose')->name('choose');
@@ -32,5 +34,8 @@ final class Module implements DocHamsterModule
             });
         });
         $context->settingsPage('Jahresabschluss', __('m-jahresabschluss::texts.page_text'), 'calculator', 'settings');
+        // Point 77: the owner gives "Jahresabschluss ansehen" per role (e.g. the tax advisor) – look and download only.
+        $context->roleRight('view', __('m-jahresabschluss::texts.right_view'));
+        $context->menuEntry('Jahresabschluss', 'calculator', 'view', static fn (): bool => $context->can('view'));
     }
 }

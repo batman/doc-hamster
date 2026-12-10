@@ -9,6 +9,7 @@ use App\Domain\Documents\Document;
 use App\Domain\Documents\Tag;
 use App\Domain\Org\CurrentOrg;
 use App\Domain\Org\Membership;
+use App\Domain\Org\OrgRole;
 use App\Domain\Properties\PropertyValues;
 use App\Modules\InstalledModules;
 use App\Modules\Manifest;
@@ -87,10 +88,11 @@ it('builds the year from bookings, tags, own transfers and privately paid receip
     $year = $books->year(2026);
     $r = $year['result'];
     expect($r['pl']['revenue'])->toBe(500000)
-        ->and($r['pl']['admin_expenses'])->toBe(-124590)
+        ->and($r['pl']['admin_expenses'])->toBe(-127590)
         ->and($r['liabilities']['director'])->toBe(4590)
         ->and($r['assets']['cash'])->toBe(100000 + 5000 + 500000 - 120000 - 3000)
-        ->and($r['checks']['unassigned'])->toBe(1)
+        ->and($r['checks']['unassigned'])->toBe(0)
+        ->and(collect($year['rows'])->where('auto', true)->count())->toBe(1)
         ->and($r['checks']['unclear'])->toBe(1)
         ->and($r['checks']['transfers'])->toBe(0)
         ->and($r['checks']['opening'])->toBe(0)
@@ -108,4 +110,29 @@ it('builds the year from bookings, tags, own transfers and privately paid receip
     expect($this->get('/m/jahresabschluss/numbers?year=2026')->streamedContent())->toContain('Kunde Muster')->toContain('Paid by the director');
     $this->postJson('/m/jahresabschluss/settings/rate', ['rate' => '12,5'])->assertOk()->assertJson(['reload' => true]);
     expect($books->settings()['rate_bp'])->toBe(1250);
+});
+
+it('opens the year with last year\'s audited statements and shows it to a role with the right', function (): void {
+    BankAccount::query()->create(['name' => 'Giro', 'currency' => 'EUR']);
+    $statement = Document::query()->create(['uploaded_by' => $this->owner->user_id, 'title' => 'Financial Statements 2025']);
+    $statement->forceFill(['ocr_text' => "STATEMENT OF FINANCIAL POSITION\n31 December 2025\nASSETS\nCash at bank and in hand   15   3,000   -\n".
+        "EQUITY AND LIABILITIES\nShare capital   16   1,000   1,000\nRetained earnings   1,500   -\nCurrent tax liabilities   18   500   -\n"])->save();
+
+    $books = new Books($this->owner->org_id);
+    $year = $books->year(2026);
+    expect($year['opening_source'])->toBe('statement')
+        ->and($year['result']['share_capital'])->toBe(100000)
+        ->and($year['result']['liabilities']['tax_liability'])->toBe(50000)
+        ->and($year['result']['checks']['opening'])->toBe(0);
+
+    $books->saveOpening(2026, 'share_capital', 200000);
+    expect($books->year(2026)['result']['share_capital'])->toBe(200000);
+
+    $role = OrgRole::query()->create(['name' => 'Steuerberater Muster', 'rights' => ['view_all', 'm:jahresabschluss:view']]);
+    $advisor = Membership::factory()->create(['org_id' => $this->owner->org_id, 'org_role_id' => $role->id]);
+    $this->actingAs($advisor->user);
+    $this->get('/m/jahresabschluss?year=2026')->assertOk()->assertSee('Jahresabschluss 2026');
+    $this->get('/m/jahresabschluss/settings?year=2026')->assertForbidden();
+    $role->update(['rights' => ['view_all']]);
+    $this->get('/m/jahresabschluss?year=2026')->assertForbidden();
 });

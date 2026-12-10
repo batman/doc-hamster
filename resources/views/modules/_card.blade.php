@@ -3,7 +3,8 @@
      or the partner list, looked up only on a click; what was found can be installed after the foreign-code notice. --}}
 @php
     $installed = app(\App\Modules\InstalledModules::class)->all();
-    $found = session('modules.found', []);
+    // Point 76 (A163): a searched module first, then the suggested ones – loaded by themselves.
+    $found = collect([...session('modules.found', []), ...(Gate::allows('modules.manage') ? \App\Http\Controllers\ModuleController::suggested() : [])])->unique('source')->values()->all();
     $manage = Gate::allows('modules.manage');
     $rightNames = static fn (array $rights): string => implode(', ', array_map(static fn (string $r): string => __('modules.rights.'.$r), $rights));
 @endphp
@@ -58,19 +59,23 @@
 
     @if ($manage)
     <section class="card">
-        <h2 class="card-head"><x-icon name="download" />{{ __('modules.add_title') }}</h2>
+        <h2 class="card-head"><x-icon name="download" />{{ __('modules.add_title') }}
+            {{-- Point 76 (A162): like "Update" at the version – a round arrow at the right. --}}
+            <form method="post" action="{{ route('modules.partners') }}" class="card-action">
+                @csrf
+                <button type="submit" class="control-button" aria-label="{{ __('modules.partners') }}" data-tooltip="{{ __('modules.partners') }}"><x-icon name="refresh" /></button>
+            </form>
+        </h2>
         <p class="card-text">{{ __('modules.add_text') }}</p>
         <form method="post" action="{{ route('modules.find') }}">
             @csrf
-            <div class="field-row"><input type="url" name="address" inputmode="url" placeholder="https://github.com/…" aria-label="{{ __('modules.address') }}" required><button type="submit"><x-icon name="search" />{{ __('modules.find') }}</button></div>
+            <div class="field-row is-full"><input type="url" name="address" inputmode="url" placeholder="https://github.com/…" aria-label="{{ __('modules.address') }}" required><button type="submit"><x-icon name="search" />{{ __('modules.find') }}</button></div>
         </form>
-        <form method="post" action="{{ route('modules.partners') }}">
-            @csrf
+        @if ($found === [])
             <p class="card-note">{{ __('modules.partners_text') }}</p>
-            <button type="submit" class="button-small button-quiet"><x-icon name="users" />{{ __('modules.partners') }}</button>
-        </form>
-        @if ($found !== [])
-            <p class="card-text"><strong>{{ __('modules.found') }}</strong></p>
+        @else
+            <h3>{{ __('modules.found') }}</h3>
+            <p class="card-note">{{ __('modules.partners_text') }}</p>
             <ul class="pick-list">
                 @foreach ($found as $i => $hit)
                     <li class="pick-row is-static">

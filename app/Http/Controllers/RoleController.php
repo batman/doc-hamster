@@ -13,6 +13,7 @@ use App\Domain\Org\Membership;
 use App\Domain\Org\OrgRole;
 use App\Domain\Org\Role;
 use App\Domain\Org\RoleRight;
+use App\Modules\ModuleConnections;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -39,6 +40,7 @@ final class RoleController
         return view('roles.index', [
             'roles' => $roles,
             'groups' => RoleRight::grouped(),
+            'moduleRights' => app(ModuleConnections::class)->roleRights,
             'accounts' => BankAccount::query()->orderByRaw("kind = 'cash'")->orderBy('name')->get(),
             'folders' => Folder::flat(),
             'admins' => Membership::query()->where('org_id', app(CurrentOrg::class)->id())->where('role', Role::Owner->value)->whereNull('revoked_at')->count(),
@@ -63,7 +65,7 @@ final class RoleController
         $data = $request->validate([
             'name' => self::nameRule($role),
             'rights' => ['array'],
-            'rights.*' => [Rule::enum(RoleRight::class)],
+            'rights.*' => [Rule::in([...array_map(static fn (RoleRight $r): string => $r->value, RoleRight::cases()), ...array_keys(app(ModuleConnections::class)->roleRights)])],
         ]);
 
         $role->update(['name' => trim($data['name']), 'rights' => self::strings($data['rights'] ?? [])]);

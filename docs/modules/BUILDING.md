@@ -62,7 +62,9 @@ off and shows the reason on the Software page; docHamster itself keeps running.
 |--------|------|-------|
 | `routes(fn () => Route::get(...)->name('x'))` | Pages under `/m/<key>/…`, names `m.<key>.x`, for signed-in people | – |
 | `settingsPage($title, $text, $icon, 'x')` | An entry under Einstellungen → System → Module (owner only) | – |
-| `menuEntry($label, $icon, 'x')` | An entry in the main menu | – |
+| `menuEntry($label, $icon, 'x', fn () => bool)` | An entry in the main menu; the optional check decides per request whether it shows (e.g. `can()`) | – |
+| `roleRight('view', $label)` | A right of the module the owner ticks per role on the Rollen page (group "Module"), stored as `m:<key>:view` | – |
+| `can('view')` | Whether the signed-in person has that right (the owner always) | – |
 | `documentAction($label, $icon, 'x', fn () => bool)` | An entry in a document's ⋯ menu; the route gets `{id}`; the optional check decides per request whether it shows | – |
 | `bookingAction($label, $icon, 'x')` | An entry in a booking's ⋯ menu; the route gets `{id}` | – |
 | `documents()` | Query of the documents (never those in private folders) | `documents_read` |
@@ -117,7 +119,8 @@ the owner's server; write it honestly, and use only the context for docHamster's
 5. Updates: a new release; owners see it after "Update" on their Software page.
 
 A project may hold several modules: the address `owner/repo#tag` takes the release with that tag (docHamster's own
-modules live in `modules/<key>` of the docHamster project and are published as releases `module-<key>`).
+modules live in `modules/<key>` of the docHamster project and are published as releases `module-<key>`; a change on
+`dev` is published as `module-<key>-dev`, which a dev preview installation takes instead – point 75).
 
 To be suggested to every docHamster owner, ask for your project to be added to the public partner list
 [`modules/partners.json`](../../modules/partners.json) of the docHamster project (a pull request with `"owner/repo"`).

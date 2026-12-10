@@ -13,7 +13,7 @@ return [
     'create' => 'Create role',
     'created' => 'Role “:name” created.',
     'rights_title' => 'This role may',
-    'groups' => ['documents' => 'Documents', 'bank' => 'Bank', 'export' => 'Export', 'system' => 'System'],
+    'groups' => ['modules' => 'Modules', 'documents' => 'Documents', 'bank' => 'Bank', 'export' => 'Export', 'system' => 'System'],
     'rights' => [
         'upload' => 'Upload documents',
         'view_all' => 'See all documents (otherwise only their own)',

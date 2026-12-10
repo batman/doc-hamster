@@ -10,7 +10,8 @@ namespace DocHamsterModules\Jahresabschluss;
  *  - every booking: cash += amount, its line −= amount; a booking without a line goes to "unassigned" (A155);
  *  - a company receipt paid from private money (A161): its line += amount, "Amount due to director" −= amount;
  *  - year-end entries (A157): debit line += amount, credit line −= amount;
- *  - the tax estimate (A160): profit before tax × rate, unless a year-end entry already booked tax.
+ *  - the tax estimate (A160): (profit before tax + expenses not deductible for tax, A170) × rate, unless a year-end
+ *    entry already booked tax.
  * The checks (A158): the opening balances balance, the balance sheet balances, the cash per account matches the bank's
  * own closing balance, nothing is unassigned.
  */
@@ -19,8 +20,8 @@ final class Ledger
     /**
      * @param  array<string, int>  $opening  line => amount in its natural sign
      * @param  array<string, int>  $cashOpening  account id => opening balance
-     * @param  list<array{account: string, amount: int, line: string|null}>  $bookings
-     * @param  list<array{amount: int, line: string|null}>  $privateReceipts  amount > 0 = an expense paid privately
+     * @param  list<array{account: string, amount: int, line: string|null, nd?: bool}>  $bookings  nd = not deductible for tax
+     * @param  list<array{amount: int, line: string|null, nd?: bool}>  $privateReceipts  amount > 0 = an expense paid privately
      * @param  list<array{amount: int, debit: string, credit: string}>  $entries
      * @param  int  $rateBp  tax rate in basis points (1250 = 12.5 %)
      * @param  array<string, int|null>  $bankClosing  account id => the bank's own closing balance, null = unknown
@@ -40,6 +41,8 @@ final class Ledger
         $cash = $cashOpening;
         $flows = ['operating' => 0, 'investing' => 0, 'financing' => 0, 'internal' => 0, 'unassigned' => 0];
         $unassigned = 0;
+        $open = ['in' => 0, 'out' => 0];
+        $nonDeductible = 0;
         foreach ($bookings as $b) {
             $line = $b['line'] !== null && in_array($b['line'], Lines::BOOKABLE, true) ? $b['line'] : 'unassigned';
             $bal['cash'] += $b['amount'];
@@ -47,6 +50,12 @@ final class Ledger
             $cash[$b['account']] = ($cash[$b['account']] ?? 0) + $b['amount'];
             $flows[self::flow($line)] += $b['amount'];
             $unassigned += $line === 'unassigned' ? 1 : 0;
+            if ($line === 'unassigned') {
+                $open[$b['amount'] >= 0 ? 'in' : 'out'] += $b['amount'];
+            }
+            if (($b['nd'] ?? false) && Lines::section($line === 'unassigned' ? 'transfer' : $line) === Lines::PL) {
+                $nonDeductible -= $b['amount'];
+            }
         }
         $privateTotal = 0;
         $unclear = 0;
@@ -59,6 +68,7 @@ final class Ledger
             $bal[$r['line']] += $r['amount'];
             $bal['director'] -= $r['amount'];
             $privateTotal += $r['amount'];
+            $nonDeductible += ($r['nd'] ?? false) && Lines::section($r['line']) === Lines::PL ? $r['amount'] : 0;
         }
         foreach ($entries as $e) {
             $bal[$e['debit']] += $e['amount'];
@@ -67,8 +77,9 @@ final class Ledger
 
         $beforeTax = -array_sum(array_map(static fn (string $l): int => $l === 'tax_expense' ? 0 : $bal[$l], Lines::of(Lines::PL)));
         $estimated = 0;
-        if ($bal['tax_expense'] === 0 && $rateBp > 0 && $beforeTax > 0) {
-            $estimated = (int) round($beforeTax * $rateBp / 10000);
+        $taxBase = $beforeTax + $nonDeductible;
+        if ($bal['tax_expense'] === 0 && $rateBp > 0 && $taxBase > 0) {
+            $estimated = (int) round($taxBase * $rateBp / 10000);
             $bal['tax_expense'] += $estimated;
             $bal['tax_liability'] -= $estimated;
         }
@@ -93,6 +104,9 @@ final class Ledger
             'gross_profit' => -$bal['revenue'] - $bal['cost_of_sales'],
             'before_tax' => $beforeTax,
             'tax' => $tax,
+            'non_deductible' => $nonDeductible,
+            'tax_base' => $taxBase,
+            'not_assigned' => $open,
             'tax_estimated' => $estimated,
             'profit' => $profit,
             'assets' => array_combine(Lines::of(Lines::ASSET), array_map($natural, Lines::of(Lines::ASSET))),

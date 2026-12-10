@@ -2,11 +2,12 @@
 # module.zip and dochamster-module.json (with zip_sha256) – under the tag "module-<key>". It is a pre-release, so the
 # app's own "newest release" stays the docHamster version. Address for "Modul hinzufügen" and the partner list:
 # batman/doc-hamster#module-<key>. Runs when main gets a change below modules/ (or by hand).
+# Point 75: a change on dev is published as "module-<key>-dev" – the dev preview installs and updates from there.
 name: Modules
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths: ['modules/**']
   workflow_dispatch:
 
@@ -28,15 +29,18 @@ jobs:
             key=$(jq -r .key "$dir/dochamster-module.json")
             version=$(jq -r .version "$dir/dochamster-module.json")
             tag="module-$key"
+            if [ "${GITHUB_REF_NAME}" = "dev" ]; then tag="module-$key-dev"; fi
             work=$(mktemp -d)
             paths=""
             for p in dochamster-module.json src resources lang database public; do [ -e "$dir/$p" ] && paths="$paths $p"; done
-            (cd "$dir" && zip -r -X "$work/module.zip" $paths)
+            # Same files = same zip (fixed times, sorted): a new checksum only when the module really changed.
+            find "$dir" -exec touch -h -d "2000-01-01T00:00:00Z" {} +
+            (cd "$dir" && find $paths -print | LC_ALL=C sort | zip -X -@ "$work/module.zip" > /dev/null)
             jq --arg sha "$(sha256sum "$work/module.zip" | cut -d' ' -f1)" '. + {zip_sha256: $sha}' "$dir/dochamster-module.json" > "$work/dochamster-module.json"
             if gh release view "$tag" > /dev/null 2>&1; then
-              published=$(gh release download "$tag" -p dochamster-module.json -O - | jq -r .version || echo "")
-              if [ "$published" = "$version" ]; then
-                echo "$key $version is published already"
+              published=$(gh release download "$tag" -p dochamster-module.json -O - | jq -r .zip_sha256 || echo "")
+              if [ "$published" = "$(jq -r .zip_sha256 "$work/dochamster-module.json")" ]; then
+                echo "$key $version is published already ($tag)"
                 continue
               fi
               gh release upload "$tag" "$work/module.zip" "$work/dochamster-module.json" --clobber

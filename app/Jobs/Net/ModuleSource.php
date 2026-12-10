@@ -43,6 +43,36 @@ final class ModuleSource
     }
 
     /** Where the two files of a module lie: the newest release, or the named one ("owner/repo#tag"). */
+    /** @var array<string, string> */
+    private array $channels = [];
+
+    /** Point 75: this installation runs the dev preview (VERSION "preview-1000000-<sha>"). */
+    public static function onDev(): bool
+    {
+        return str_starts_with((string) config('dochamster.version'), 'preview-'.UpdateSource::DEV_PREVIEW.'-');
+    }
+
+    /**
+     * Point 75: on the dev preview, docHamster's own modules come from their dev release "module-<key>-dev" when there is
+     * one – a module new on dev can be installed and tried before it reaches main.
+     */
+    private function channel(string $repo): string
+    {
+        if (! self::onDev() || preg_match('~^batman/doc-hamster#module-[a-z0-9-]+$~', $repo) !== 1 || str_ends_with($repo, '-dev')) {
+            return $repo;
+        }
+        if (! isset($this->channels[$repo])) {
+            try {
+                $this->get(self::release($repo.'-dev').'/dochamster-module.json');
+                $this->channels[$repo] = $repo.'-dev';
+            } catch (RuntimeException) {
+                $this->channels[$repo] = $repo;
+            }
+        }
+
+        return $this->channels[$repo];
+    }
+
     private static function release(string $repo): string
     {
         [$project, $tag] = array_pad(explode('#', $repo, 2), 2, null);
@@ -57,7 +87,7 @@ final class ModuleSource
      */
     public function find(string $repo): Manifest
     {
-        $response = $this->get(self::release($repo).'/dochamster-module.json');
+        $response = $this->get(self::release($this->channel($repo)).'/dochamster-module.json');
         $data = $response->json();
         try {
             $manifest = Manifest::from(is_array($data) ? $data : []);
@@ -78,7 +108,7 @@ final class ModuleSource
      */
     public function partners(): array
     {
-        $list = $this->get(self::PARTNERS)->json();
+        $list = $this->get(self::onDev() ? str_replace('/main/', '/dev/', self::PARTNERS) : self::PARTNERS)->json();
         $found = [];
         foreach (array_slice(is_array($list) ? $list : [], 0, 30) as $entry) {
             $repo = is_string($entry) ? self::repo($entry) : null;
@@ -101,7 +131,7 @@ final class ModuleSource
         $tmp = $target.'.part';
         try {
             Http::withUserAgent('DocHamster')->timeout(300)->withOptions(['sink' => $tmp])
-                ->get(self::release($repo).'/module.zip')->throw();
+                ->get(self::release($this->channel($repo)).'/module.zip')->throw();
             if (filesize($tmp) > self::MAX_ZIP || ! hash_equals((string) $manifest->zipSha256, (string) hash_file('sha256', $tmp))) {
                 throw new RuntimeException(__('modules.checksum'));
             }

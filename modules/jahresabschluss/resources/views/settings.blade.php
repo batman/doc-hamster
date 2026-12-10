@@ -1,17 +1,20 @@
-{{-- Einstellungen → Module → Jahresabschluss (point 74): checks and preview on top, then the open points, then what
-     decides the figures. Only building blocks of the styleguide; every field saves at once and draws the page again. --}}
+{{-- Einstellungen → Module → Jahresabschluss (points 74, 78): checks and preview on top, then what was put on a line by
+     itself (to look through), the receipts paid privately, the lines of Gründe and tags, the opening balances, the
+     year-end entries and the tax rate. Styleguide blocks only; every field saves at once and draws the page again. --}}
 @extends('layouts.settings')
 
 @section('title', __('m-jahresabschluss::texts.title', ['year' => $year]))
 
 @php
-    $r = $data['result'];
-    $cur = $data['currency'];
-    $money = static fn (int $minor): string => \DocHamsterModules\Jahresabschluss\Report::amount($minor);
     $lineName = static fn (string $line): string => __('m-jahresabschluss::texts.lines.'.$line);
     $bookable = \DocHamsterModules\Jahresabschluss\Lines::BOOKABLE;
-    $openCount = $r['checks']['unassigned'];
-    $unclear = $r['checks']['unclear'];
+    $none = \DocHamsterModules\Jahresabschluss\Books::NONE;
+    $amount = static fn (int $minor): string => \DocHamsterModules\Jahresabschluss\Report::amount($minor);
+    $autoRows = array_values(array_filter($data['rows'], static fn (array $row): bool => $row['auto']));
+    // Big incomings first – capital and loans most likely sit there (A169).
+    usort($autoRows, static fn (array $a, array $b): int => [$b['booking']->amount_minor > 0, abs($b['booking']->amount_minor)] <=> [$a['booking']->amount_minor > 0, abs($a['booking']->amount_minor)]);
+    $unclear = $data['result']['checks']['unclear'];
+    $rate = $data['rate_bp'];
 @endphp
 
 @section('page')
@@ -22,95 +25,29 @@
         <p class="error" role="alert">{{ $errors->first() }}</p>
     @endif
 
-    <section class="card">
-        <h2 class="card-head"><x-icon name="calculator" />{{ __('m-jahresabschluss::texts.title', ['year' => $year]) }}
-            <a class="control-button" href="{{ route('m.jahresabschluss.settings', ['year' => $year - 1]) }}" aria-label="{{ __('m-jahresabschluss::texts.prev_year') }}" data-tooltip="{{ __('m-jahresabschluss::texts.prev_year') }}"><x-icon name="chevron-left" /></a>
-            <a class="control-button" href="{{ route('m.jahresabschluss.settings', ['year' => $year + 1]) }}" aria-label="{{ __('m-jahresabschluss::texts.next_year') }}" data-tooltip="{{ __('m-jahresabschluss::texts.next_year') }}"><x-icon name="chevron-right" /></a>
-        </h2>
-        <p class="card-text">{{ __('m-jahresabschluss::texts.intro') }}</p>
-        <div class="actions">
-            <a class="button" href="{{ route('m.jahresabschluss.pdf', ['year' => $year]) }}"><x-icon name="file-type-pdf" />{{ __('m-jahresabschluss::texts.pdf') }}</a>
-            <a class="button button-quiet" href="{{ route('m.jahresabschluss.csv', ['year' => $year]) }}"><x-icon name="download" />{{ __('m-jahresabschluss::texts.csv') }}</a>
-        </div>
-        <h3>{{ __('m-jahresabschluss::texts.checks') }}</h3>
-        <ul class="figure-list">
-            @foreach (['opening', 'balance', 'transfers', 'cash', 'unassigned', 'unclear'] as $check)
-                @php($value = $r['checks'][$check])
-                <li class="figure-row">
-                    <span class="figure-name">{{ __('m-jahresabschluss::texts.check.'.$check) }}</span>
-                    <span>
-                        @if ($value === 0)
-                            <span class="pill pill-ok">OK</span>
-                        @elseif (in_array($check, ['unassigned', 'unclear', 'cash'], true))
-                            <span class="pill pill-warning">{{ __('m-jahresabschluss::texts.open', ['count' => $value]) }}</span>
-                        @else
-                            <span class="pill pill-warning">{{ __('m-jahresabschluss::texts.difference', ['amount' => $money($value).' '.$cur]) }}</span>
-                        @endif
-                    </span>
-                </li>
-            @endforeach
-        </ul>
-        @if ($r['tax_due'] > 0)
-            <p class="card-text">{{ __('m-jahresabschluss::texts.tax_due', ['amount' => $money($r['tax_due']).' '.$cur]) }}</p>
-        @endif
-        @if ($data['foreign'] !== [])
-            <p class="notice">{{ __('m-jahresabschluss::texts.foreign', ['count' => count($data['foreign'])]) }}</p>
-        @endif
-    </section>
+    @include('m-jahresabschluss::_overview')
 
-    <x-fold-card fold="m-jahresabschluss.preview" :title="__('m-jahresabschluss::texts.preview')" icon="eye">
-        <h3>{{ __('m-jahresabschluss::texts.pl') }}</h3>
-        <ul class="figure-list">
-            @foreach ($r['pl'] as $line => $value)
-                @continue($line === 'tax_expense')
-                <li class="figure-row"><span class="figure-name">{{ \DocHamsterModules\Jahresabschluss\Lines::english($line) }}</span><span class="row-amount">{{ $money($value) }}</span></li>
-            @endforeach
-            <li class="figure-row is-total"><span class="figure-name">{{ __('m-jahresabschluss::texts.before_tax') }}</span><span class="row-amount">{{ $money($r['before_tax']) }}</span></li>
-            <li class="figure-row"><span class="figure-name">{{ $r['tax_estimated'] > 0 ? __('m-jahresabschluss::texts.tax_estimate') : 'Tax' }}</span><span class="row-amount">{{ $money(-$r['tax']) }}</span></li>
-            <li class="figure-row is-total"><span class="figure-name">{{ __('m-jahresabschluss::texts.profit') }}</span><span class="row-amount">{{ $money($r['profit']) }}</span></li>
-        </ul>
-        <h3>{{ __('m-jahresabschluss::texts.position') }}{{ $year }}</h3>
-        <ul class="figure-list">
-            @foreach ($r['assets'] as $line => $value)
-                @continue($value === 0)
-                <li class="figure-row"><span class="figure-name">{{ \DocHamsterModules\Jahresabschluss\Lines::english($line) }}</span><span class="row-amount">{{ $money($value) }}</span></li>
-            @endforeach
-            <li class="figure-row is-total"><span class="figure-name">{{ __('m-jahresabschluss::texts.total_assets') }}</span><span class="row-amount">{{ $money($r['total_assets']) }}</span></li>
-            <li class="figure-row"><span class="figure-name">Share capital</span><span class="row-amount">{{ $money($r['share_capital']) }}</span></li>
-            <li class="figure-row"><span class="figure-name">{{ __('m-jahresabschluss::texts.retained') }}</span><span class="row-amount">{{ $money($r['equity_changes']['closing']) }}</span></li>
-            <li class="figure-row is-total"><span class="figure-name">{{ __('m-jahresabschluss::texts.total_equity') }}</span><span class="row-amount">{{ $money($r['total_equity']) }}</span></li>
-            @foreach ($r['liabilities'] as $line => $value)
-                @continue($value === 0)
-                <li class="figure-row"><span class="figure-name">{{ \DocHamsterModules\Jahresabschluss\Lines::english($line) }}</span><span class="row-amount">{{ $money($value) }}</span></li>
-            @endforeach
-            <li class="figure-row is-total"><span class="figure-name">{{ __('m-jahresabschluss::texts.total_liabilities') }}</span><span class="row-amount">{{ $money($r['total_liabilities']) }}</span></li>
-        </ul>
-    </x-fold-card>
-
-    <x-fold-card fold="m-jahresabschluss.unassigned" :title="__('m-jahresabschluss::texts.unassigned')" icon="alert-triangle" folded
-        :summary="$openCount > 0 ? __('m-jahresabschluss::texts.open', ['count' => $openCount]) : ''" :summary-tone="$openCount > 0 ? 'warning' : null">
-        <p class="card-text">{{ __('m-jahresabschluss::texts.unassigned_text') }}</p>
-        @php($open = array_filter($data['rows'], static fn (array $row): bool => $row['line'] === null))
-        @if ($open === [])
+    <x-fold-card fold="m-jahresabschluss.auto" :title="__('m-jahresabschluss::texts.auto')" icon="alert-triangle" folded
+        :summary="$autoRows !== [] ? __('m-jahresabschluss::texts.open', ['count' => count($autoRows)]) : ''" :summary-tone="$autoRows !== [] ? 'warning' : null">
+        <p class="card-text">{{ __('m-jahresabschluss::texts.auto_text') }}</p>
+        @if ($autoRows === [])
             <p class="card-text muted">{{ __('m-jahresabschluss::texts.none_open') }}</p>
         @else
             <ul class="figure-list">
-                @foreach ($open as $row)
+                @foreach ($autoRows as $row)
                     @php($b = $row['booking'])
                     <li class="figure-row">
-                        <span class="figure-name">{{ $b->booking_date->format('d.m.Y') }} · {{ $b->counterparty ?? $b->purpose ?? '–' }} · {{ $b->formattedAmount() }}</span>
-                        <span>
-                            <form method="post" action="{{ route('m.jahresabschluss.choose') }}" data-autosave>
-                                @csrf
-                                <input type="hidden" name="subject_id" value="{{ $b->id }}">
-                                <select name="line" aria-label="{{ __('m-jahresabschluss::texts.choose') }}">
-                                    <option value="">{{ __('m-jahresabschluss::texts.choose') }}</option>
-                                    @foreach ($bookable as $line)
-                                        <option value="{{ $line }}">{{ $lineName($line) }}</option>
-                                    @endforeach
-                                </select>
-                            </form>
-                        </span>
+                        <span class="figure-name">{{ $b->booking_date->format('d.m.Y') }} · {{ $b->counterparty ?? $b->purpose ?? '–' }} · <span @class(['row-amount', 'is-income' => $b->amount_minor > 0])>{{ $b->signedAmount() }}</span></span>
+                        @include('m-jahresabschluss::_mark', ['id' => $b->id, 'line' => $row['line'], 'on' => $row['nd']])
+                        <form method="post" action="{{ route('m.jahresabschluss.choose') }}" data-autosave>
+                            @csrf
+                            <input type="hidden" name="subject_id" value="{{ $b->id }}">
+                            <select name="line" aria-label="{{ __('m-jahresabschluss::texts.choose') }}">
+                                @foreach ($bookable as $line)
+                                    <option value="{{ $line }}" @selected($row['line'] === $line)>{{ $lineName($line) }}</option>
+                                @endforeach
+                            </select>
+                        </form>
                     </li>
                 @endforeach
             </ul>
@@ -127,20 +64,20 @@
                 @foreach ($data['receipts'] as $row)
                     @php($d = $row['document'])
                     <li class="figure-row">
-                        <span class="figure-name"><a href="{{ route('documents.show', $d->id) }}">{{ $d->doc_date?->format('d.m.Y') }} · {{ $d->title }}</a> · {{ $row['amount'] === null ? __('m-jahresabschluss::texts.no_amount') : $money($row['amount']).' '.$cur }}</span>
-                        <span>
-                            <form method="post" action="{{ route('m.jahresabschluss.choose') }}" data-autosave>
-                                @csrf
-                                <input type="hidden" name="subject_id" value="{{ $d->id }}">
-                                <select name="line" aria-label="{{ __('m-jahresabschluss::texts.choose') }}">
-                                    <option value="">{{ __('m-jahresabschluss::texts.choose') }}</option>
-                                    @foreach ($bookable as $line)
-                                        <option value="{{ $line }}" @selected($row['line'] === $line)>{{ $lineName($line) }}</option>
-                                    @endforeach
-                                    <option value="{{ \DocHamsterModules\Jahresabschluss\Books::NONE }}">{{ __('m-jahresabschluss::texts.not_company') }}</option>
-                                </select>
-                            </form>
-                        </span>
+                        <span class="figure-name"><a href="{{ route('documents.show', $d->id) }}">{{ $d->doc_date?->format('d.m.Y') }} · {{ $d->title }}</a> · {{ $row['amount'] === null ? __('m-jahresabschluss::texts.no_amount') : $amount($row['amount']).' '.$data['currency'] }}</span>
+                        @if ($row['line'] !== null)
+                            @include('m-jahresabschluss::_mark', ['id' => $d->id, 'line' => $row['line'], 'on' => $row['nd']])
+                        @endif
+                        <form method="post" action="{{ route('m.jahresabschluss.choose') }}" data-autosave>
+                            @csrf
+                            <input type="hidden" name="subject_id" value="{{ $d->id }}">
+                            <select name="line" aria-label="{{ __('m-jahresabschluss::texts.choose') }}">
+                                @foreach ($bookable as $line)
+                                    <option value="{{ $line }}" @selected($row['line'] === $line)>{{ $lineName($line) }}</option>
+                                @endforeach
+                                <option value="{{ $none }}">{{ __('m-jahresabschluss::texts.not_company') }}</option>
+                            </select>
+                        </form>
                     </li>
                 @endforeach
             </ul>
@@ -154,24 +91,26 @@
             <h3>{{ __('m-jahresabschluss::texts.'.($kind === 'tag' ? 'tags' : 'reasons')) }}</h3>
             <ul class="figure-list">
                 @foreach ($sources as $id => $name)
+                    @php($current = $rules[$kind.':'.$id] ?? null)
                     <li class="figure-row">
                         <span class="figure-name">{{ $name }}</span>
-                        <span>
-                            <form method="post" action="{{ route('m.jahresabschluss.rule') }}" data-autosave>
-                                @csrf
-                                <input type="hidden" name="kind" value="{{ $kind }}">
-                                <input type="hidden" name="source_id" value="{{ $id }}">
-                                <select name="line" aria-label="{{ $name }}">
-                                    <option value="">–</option>
-                                    @foreach ($bookable as $line)
-                                        <option value="{{ $line }}" @selected(($rules[$kind.':'.$id] ?? null) === $line)>{{ $lineName($line) }}</option>
-                                    @endforeach
-                                    @if ($kind === 'tag')
-                                        <option value="{{ \DocHamsterModules\Jahresabschluss\Books::NONE }}" @selected(($rules[$kind.':'.$id] ?? null) === 'none')>{{ __('m-jahresabschluss::texts.not_company') }}</option>
-                                    @endif
-                                </select>
-                            </form>
-                        </span>
+                        @if ($current !== null && $current !== $none)
+                            @include('m-jahresabschluss::_mark', ['id' => $id, 'kind' => $kind, 'line' => $current, 'on' => isset($marked[$kind.':'.$id])])
+                        @endif
+                        <form method="post" action="{{ route('m.jahresabschluss.rule') }}" data-autosave>
+                            @csrf
+                            <input type="hidden" name="kind" value="{{ $kind }}">
+                            <input type="hidden" name="source_id" value="{{ $id }}">
+                            <select name="line" aria-label="{{ $name }}">
+                                <option value="">{{ __('m-jahresabschluss::texts.by_itself') }}</option>
+                                @foreach ($bookable as $line)
+                                    <option value="{{ $line }}" @selected($current === $line)>{{ $lineName($line) }}</option>
+                                @endforeach
+                                @if ($kind === 'tag')
+                                    <option value="{{ $none }}" @selected($current === $none)>{{ __('m-jahresabschluss::texts.not_company') }}</option>
+                                @endif
+                            </select>
+                        </form>
                     </li>
                 @endforeach
             </ul>
@@ -180,18 +119,17 @@
 
     <x-fold-card fold="m-jahresabschluss.opening" :title="__('m-jahresabschluss::texts.opening', ['year' => $year])" icon="calendar" folded>
         <p class="card-text">{{ __('m-jahresabschluss::texts.opening_text') }}</p>
+        <p class="card-text muted">{{ __('m-jahresabschluss::texts.opening_'.$data['opening_source'], ['title' => $data['opening_document'] ?? '', 'year' => $year - 1]) }}</p>
         <ul class="figure-list">
             @foreach ([...array_map(static fn ($a): array => ['cash:'.$a->id, __('m-jahresabschluss::texts.cash_of', ['name' => $a->name])], $data['accounts']->all()), ...array_map(static fn (string $l): array => [$l, $lineName($l)], \DocHamsterModules\Jahresabschluss\Lines::OPENING)] as [$key, $label])
                 <li class="figure-row">
                     <span class="figure-name">{{ $label }}</span>
-                    <span>
-                        <form method="post" action="{{ route('m.jahresabschluss.opening') }}" data-autosave>
-                            @csrf
-                            <input type="hidden" name="year" value="{{ $year }}">
-                            <input type="hidden" name="line" value="{{ $key }}">
-                            <input type="text" name="amount" inputmode="decimal" aria-label="{{ $label }}" value="{{ isset($openings[$key]) ? number_format($openings[$key] / 100, 2, ',', '.') : '' }}" placeholder="0,00">
-                        </form>
-                    </span>
+                    <form method="post" action="{{ route('m.jahresabschluss.opening') }}" data-autosave>
+                        @csrf
+                        <input type="hidden" name="year" value="{{ $year }}">
+                        <input type="hidden" name="line" value="{{ $key }}">
+                        <input type="text" name="amount" inputmode="decimal" aria-label="{{ $label }}" value="{{ isset($data['openings'][$key]) ? number_format($data['openings'][$key] / 100, 2, ',', '.') : '' }}" placeholder="0,00">
+                    </form>
                 </li>
             @endforeach
         </ul>
@@ -203,13 +141,11 @@
             <ul class="figure-list">
                 @foreach ($entries as $entry)
                     <li class="figure-row">
-                        <span class="figure-name">{{ $entry->text }}</span>
-                        <span>{{ $money((int) $entry->amount_minor) }} {{ $cur }} · {{ $lineName($entry->debit) }} / {{ $lineName($entry->credit) }}
-                            <form method="post" action="{{ route('m.jahresabschluss.entry.delete', $entry->id) }}" class="row-actions">
-                                @csrf
-                                <button type="submit" class="control-button" aria-label="{{ __('m-jahresabschluss::texts.remove') }}" data-tooltip="{{ __('m-jahresabschluss::texts.remove') }}"><x-icon name="x" /></button>
-                            </form>
-                        </span>
+                        <span class="figure-name">{{ $entry->text }} · {{ $amount((int) $entry->amount_minor) }} {{ $data['currency'] }} · {{ $lineName($entry->debit) }} / {{ $lineName($entry->credit) }}</span>
+                        <form method="post" action="{{ route('m.jahresabschluss.entry.delete', $entry->id) }}">
+                            @csrf
+                            <button type="submit" class="control-button" aria-label="{{ __('m-jahresabschluss::texts.remove') }}" data-tooltip="{{ __('m-jahresabschluss::texts.remove') }}"><x-icon name="x" /></button>
+                        </form>
                     </li>
                 @endforeach
             </ul>
@@ -233,11 +169,15 @@
     </x-fold-card>
 
     <x-fold-card fold="m-jahresabschluss.tax" :title="__('m-jahresabschluss::texts.tax')" icon="percentage" folded
-        :summary="number_format($settings['rate_bp'] / 100, 2, ',', '.').' % · '.$settings['currency']">
+        :summary="number_format($rate / 100, 2, ',', '.').' % · '.$settings['currency']">
         <p class="card-text">{{ __('m-jahresabschluss::texts.rate_text') }}</p>
         <form method="post" action="{{ route('m.jahresabschluss.rate') }}" data-autosave>
             @csrf
-            <div class="field"><label for="ja-rate">{{ __('m-jahresabschluss::texts.rate') }}</label><input id="ja-rate" type="text" name="rate" inputmode="decimal" value="{{ number_format($settings['rate_bp'] / 100, 2, ',', '') }}"></div>
+            <input type="hidden" name="year" value="{{ $year }}">
+            <div class="field"><label for="ja-rate">{{ __('m-jahresabschluss::texts.rate', ['year' => $year]) }}</label><input id="ja-rate" type="text" name="rate" inputmode="decimal" value="{{ number_format($rate / 100, 2, ',', '') }}"></div>
+        </form>
+        <form method="post" action="{{ route('m.jahresabschluss.rate') }}" data-autosave>
+            @csrf
             <div class="field"><label for="ja-currency">{{ __('m-jahresabschluss::texts.currency') }}</label><input id="ja-currency" type="text" name="currency" maxlength="3" value="{{ $settings['currency'] }}"></div>
         </form>
     </x-fold-card>

@@ -108,3 +108,18 @@ it('shows every check that fails', function (): void {
         ->and($r['cash_accounts']['b'])->toBe(['computed' => 9000, 'reported' => 9500, 'ok' => false])
         ->and($r['checks']['balance'])->not->toBe(0);
 });
+
+it('adds expenses that are not deductible to the tax base and shows what is not assigned', function (): void {
+    $r = yearEnd([
+        ['account' => 'a', 'amount' => 100000, 'line' => 'revenue'],
+        ['account' => 'a', 'amount' => -20000, 'line' => 'admin_expenses', 'nd' => true],
+        ['account' => 'a', 'amount' => -5000, 'line' => null],
+        ['account' => 'a', 'amount' => 700, 'line' => null],
+    ], rate: 1500);
+
+    expect($r['before_tax'])->toBe(80000)
+        ->and($r['non_deductible'])->toBe(20000)
+        ->and($r['tax_base'])->toBe(100000)
+        ->and($r['tax'])->toBe(15000)
+        ->and($r['not_assigned'])->toBe(['in' => 700, 'out' => -5000]);
+});

@@ -7,6 +7,8 @@ namespace App\Modules;
 use App\Domain\Banking\BankAccount;
 use App\Domain\Banking\Transaction;
 use App\Domain\Documents\Document;
+use App\Domain\Org\CurrentOrg;
+use App\Domain\Org\Role;
 use App\Queue\QueueName;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,10 +54,40 @@ final class ModuleContext
         Route::getRoutes()->refreshActionLookups();
     }
 
-    /** A main menu entry (opens the route as a window). */
-    public function menuEntry(string $label, string $icon, string $route): void
+    /** A main menu entry (opens the route as a window); $when (optional) is asked when the menu is drawn – e.g. can(). */
+    public function menuEntry(string $label, string $icon, string $route, ?callable $when = null): void
     {
-        $this->connections->menu[] = ['module' => $this->key(), 'label' => $label, 'icon' => self::icon($icon), 'route' => $this->route($route)];
+        $this->connections->menu[] = ['module' => $this->key(), 'label' => $label, 'icon' => self::icon($icon), 'route' => $this->route($route), 'when' => $when];
+    }
+
+    /**
+     * Point 77: a right of the module the owner can tick per role on the Rollen page (group "Module"), e.g. "view" →
+     * "Jahresabschluss ansehen". Stored in the role as "m:<key>:<name>".
+     */
+    public function roleRight(string $name, string $label): void
+    {
+        $this->connections->roleRights[self::rightKey($this->key(), $name)] = $label;
+    }
+
+    /** Whether the signed-in person has that right of the module – the owner always. */
+    public function can(string $name): bool
+    {
+        $org = app(CurrentOrg::class);
+        if (! $org->isSet()) {
+            return false;
+        }
+        $membership = $org->membership();
+        if ($membership->role === Role::Owner) {
+            return true;
+        }
+        $role = $membership->orgRole;
+
+        return $role !== null && $role->paused_at === null && in_array(self::rightKey($this->key(), $name), $role->rights, true);
+    }
+
+    public static function rightKey(string $module, string $name): string
+    {
+        return 'm:'.$module.':'.$name;
     }
 
     /** A page under Einstellungen → Module (for the owner). */

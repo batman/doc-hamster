@@ -5,13 +5,13 @@ declare(strict_types=1);
 // D-041: modules – separate code from GitHub, installed by the owner on the Software page.
 return [
     'add_title' => 'Modul hinzufügen',
-    'add_text' => 'Tragen Sie die GitHub-Adresse eines Moduls ein, zum Beispiel https://github.com/example/dochamster-modul. docHamster fragt erst bei Ihrem Klick bei GitHub nach.',
+    'add_text' => 'Tragen Sie die GitHub-Adresse eines Moduls ein, zum Beispiel https://github.com/example/dochamster-modul. docHamster fragt bei Ihrem Klick auf „Suchen“ bei GitHub nach.',
     'address' => 'GitHub-Adresse',
     'find' => 'Suchen',
-    'partners' => 'Partner-Module anzeigen',
-    'partners_text' => 'Module von Partnern, die gute Module bauen – aus der öffentlichen Liste von docHamster.',
+    'partners' => 'Vorgeschlagene Module neu laden',
+    'partners_text' => 'Module von docHamster und von Partnern – aus der öffentlichen Liste von docHamster, geholt bei Ihrem Klick auf die runden Pfeile oben.',
     'no_partners' => 'Die Partner-Liste ist noch leer.',
-    'found' => 'Gefunden',
+    'found' => 'Vorgeschlagene Module',
     'by' => 'von :provider · Version :version',
     'install' => 'Installieren',
     'install_title' => '„:name“ installieren?',
