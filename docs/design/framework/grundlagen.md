@@ -22,7 +22,7 @@ Sticky notes keep their own 20 colours (`.note-*`); they are not app colours.
 
 ## Logo (point 67)
 
-**One mark everywhere, only the colours change.** The mark is the app tile: a dark rounded square whose top-right corner is folded over (a lighter orange flap, `#ffa35c`) with an orange "H" (Nunito Black). The wordmark is "docHamster" ("doc" in the ink colour, "Hamster" orange to brown) in Nunito ExtraBold – rounded (SIL OFL 1.1), turned into outlines, so no font is loaded. First design by ChatGPT (2026-12-06), reworked and drawn as vectors.
+**One mark everywhere, only the colours change.** The mark is the app tile: a dark rounded square (corner radius 99 of 512) with a white "H" (Nunito Black, 40 % size, centred). The top-right corner is folded over along a line at 42° (184 of 512 from the corner): the orange flap (`#ff7b00`, slight curl gradient) is the mirrored original corner, so it has the same rounding, lies above the H and casts a soft shadow (point 85). The wordmark is "docHamster" ("doc" in the ink colour, "Hamster" orange to brown) in Nunito ExtraBold – rounded (SIL OFL 1.1), turned into outlines, so no font is loaded. First design by ChatGPT (2026-12-06), reworked and drawn as vectors.
 
 | File | Use |
 |------|-----|

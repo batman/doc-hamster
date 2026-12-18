@@ -32,7 +32,7 @@ final class PhoneCheckController
             'start_url' => route('phone-check', absolute: false),
             'scope' => '/',
             'display' => 'standalone',
-            'icons' => [['src' => asset('phone-check-icon.svg'), 'sizes' => 'any', 'type' => 'image/svg+xml']],
+            'icons' => [['src' => asset('favicon.svg').'?v='.config('dochamster.version'), 'sizes' => 'any', 'type' => 'image/svg+xml']],
         ], options: JSON_UNESCAPED_SLASHES)->header('Content-Type', 'application/manifest+json');
     }
 
